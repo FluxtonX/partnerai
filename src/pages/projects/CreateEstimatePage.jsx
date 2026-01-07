@@ -204,6 +204,49 @@ const CreateEstimatePage = () => {
     }).format(amount || 0);
   };
 
+
+
+  const callGrokEstimate = async (data) => {
+  try {
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+    console.log('Calling Edge Function with prompt:', data.prompt);
+
+    const response = await fetch(`${supabaseUrl}/functions/v1/ai-estimate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${anonKey}`,
+        'apikey': anonKey
+      },
+      body: JSON.stringify({
+        prompt: data.prompt  // Send simple prompt instead of structured data
+      })
+    });
+
+    console.log('Response status:', response.status);
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('Edge Function Error:', errorText);
+      throw new Error(`Edge Function failed: ${response.status} - ${errorText}`);
+    }
+
+    const result = await response.json();
+    console.log('Edge Function result:', result);
+    
+    if (!result.success) {
+      throw new Error(result.error || 'Failed to generate estimate');
+    }
+
+    return result;
+  } catch (err) {
+    console.error('Error calling Edge Function:', err);
+    throw err;
+  }
+};
+
   if (loading) {
     return (
       <div className="space-y-6">

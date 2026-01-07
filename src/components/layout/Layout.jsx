@@ -157,34 +157,7 @@ const Layout = ({ children }) => {
           <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-8">{children}</div>
         </main>
 
-        {/* Mobile Nav */}
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-neutral-200 z-30 safe-area-inset-bottom">
-          <div className="grid grid-cols-5 h-16">
-            {mobileNavItems.map((item) => {
-              const Icon = item.icon;
-              const active = currentPath === item.path;
-              return (
-                <button
-                  key={item.path}
-                  onClick={() =>
-                    item.path === "/ask-ai" ? openChat() : handleNavigate(item.path)
-                  }
-                  className={`flex flex-col items-center justify-center gap-1 transition-colors relative ${
-                    active ? "text-primary-600" : "text-neutral-500 hover:text-neutral-700"
-                  }`}
-                >
-                  <Icon className={`w-5 h-5 ${active ? "scale-110" : ""} transition-transform`} strokeWidth={active ? 2.5 : 2} />
-                  <span className={`text-xs font-medium ${active ? "font-semibold" : ""}`}>
-                    {item.label}
-                  </span>
-                  {active && (
-                    <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-1 bg-gradient-to-r from-primary-500 to-secondary-500 rounded-t-full"></div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
+    
       </div>
     </div>
   );

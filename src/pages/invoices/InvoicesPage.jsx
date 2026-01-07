@@ -1,84 +1,78 @@
-import React, { useState } from "react";
-import { Search, Plus, Users, MoreVertical } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Search, Plus, Users, MoreVertical, Loader2, AlertCircle } from "lucide-react";
 import { useNavigate } from "../../utils/router";
+import { supabase } from "../../utils/supabase";
+import { useAuth } from "../../contexts/AuthContext";
 
 const InvoicesPage = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("draft");
+  const [invoices, setInvoices] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [statusCounts, setStatusCounts] = useState({
+    draft: 0,
+    scheduled: 0,
+    sent: 0,
+    paid: 0
+  });
 
-  const invoices = [
-    {
-      id: 1,
-      title: "Marsha Porter Addition",
-      client: "Marsha Porter",
-      date: "Dec 25, 2025",
-      amount: 847618.57,
-      status: "draft",
-    },
-    {
-      id: 2,
-      title: "New invoice for painting",
-      client: "ikram",
-      date: "Jan 24, 2026",
-      amount: 1050.0,
-      status: "draft",
-    },
-    {
-      id: 3,
-      title: "Untitled Invoice",
-      client: "ikram",
-      date: "Jan 9, 2026",
-      amount: 735.0,
-      status: "draft",
-    },
-    {
-      id: 4,
-      title: "Untitled Invoice",
-      client: "ikram",
-      date: "Jan 9, 2026",
-      amount: 1010.0,
-      status: "draft",
-    },
-    {
-      id: 5,
-      title: "Change Order - Vaulted Ceiling Upgrade invoice",
-      client: "Marsha Porter",
-      date: "Dec 25, 2025",
-      amount: 0.0,
-      status: "draft",
-      note: "Via change order [CO-7] Ceiling U...",
-    },
-    {
-      id: 6,
-      title: "Kitchen Renovation Complete",
-      client: "Greg Brown",
-      date: "Nov 15, 2025",
-      amount: 45000.0,
-      status: "scheduled",
-    },
-    {
-      id: 7,
-      title: "Bathroom Remodel",
-      client: "Joey Reiff",
-      date: "Oct 30, 2025",
-      amount: 28500.0,
-      status: "sent",
-    },
-    {
-      id: 8,
-      title: "Deck Construction",
-      client: "Caleb Salter",
-      date: "Sep 12, 2025",
-      amount: 15000.0,
-      status: "paid",
-    },
-  ];
+  useEffect(() => {
+    fetchInvoices();
+  }, [user]);
+
+  const fetchInvoices = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const { data, error: fetchError } = await supabase
+        .from('invoices')
+        .select(`
+          *,
+          clients (
+            id,
+            name,
+            email
+          )
+        `)
+        .eq('profile_id', user.id)
+        .order('created_at', { ascending: false });
+
+      if (fetchError) throw fetchError;
+
+      setInvoices(data || []);
+
+      // Calculate counts
+      const counts = {
+        draft: 0,
+        scheduled: 0,
+        sent: 0,
+        paid: 0
+      };
+
+      data?.forEach(invoice => {
+        const status = invoice.status?.toLowerCase() || 'draft';
+        if (counts.hasOwnProperty(status)) {
+          counts[status]++;
+        }
+      });
+
+      setStatusCounts(counts);
+    } catch (err) {
+      console.error('Error fetching invoices:', err);
+      setError('Failed to load invoices');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const tabs = [
-    { id: "draft", label: "Draft", count: 15 },
-    { id: "scheduled", label: "Scheduled", count: 0 },
-    { id: "sent", label: "Sent", count: 7 },
-    { id: "paid", label: "Paid", count: 1 },
+    { id: "draft", label: "Draft", count: statusCounts.draft },
+    { id: "scheduled", label: "Scheduled", count: statusCounts.scheduled },
+    { id: "sent", label: "Sent", count: statusCounts.sent },
+    { id: "paid", label: "Paid", count: statusCounts.paid },
   ];
 
   const filteredInvoices = invoices.filter((inv) => inv.status === activeTab);
@@ -93,8 +87,43 @@ const InvoicesPage = () => {
     return styles[status] || styles.draft;
   };
 
+  const formatCurrency = (amount) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2
+    }).format(amount || 0);
+  };
+
+  const formatDate = (dateString) => {
+    if (!dateString) return '';
+    return new Date(dateString).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    });
+  };
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="w-8 h-8 text-primary-600 animate-spin" />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 pb-20 lg:pb-6">
+      {/* Error Message */}
+      {error && (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
+          <p className="text-sm text-red-700">{error}</p>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-3xl font-bold text-neutral-900">Invoices</h1>
@@ -145,29 +174,26 @@ const InvoicesPage = () => {
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0">
                     <h3 className="font-semibold text-neutral-900 mb-2 group-hover:text-primary-600 transition-colors">
-                      {invoice.title}
+                      {invoice.title || 'Untitled Invoice'}
                     </h3>
-                    {invoice.note && (
-                      <p className="text-sm text-neutral-500 mb-2">
-                        {invoice.note}
+                    {invoice.description && (
+                      <p className="text-sm text-neutral-500 mb-2 line-clamp-1">
+                        {invoice.description}
                       </p>
                     )}
                     <div className="flex items-center gap-2 text-sm text-neutral-600">
                       <Users className="w-4 h-4" />
-                      <span>{invoice.client}</span>
+                      <span>{invoice.clients?.name || 'No client'}</span>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-4">
                     <div className="text-right">
                       <p className="text-sm text-neutral-500 mb-1">
-                        {invoice.date}
+                        {formatDate(invoice.issue_date || invoice.created_at)}
                       </p>
                       <p className="text-xl font-bold text-neutral-900">
-                        $
-                        {invoice.amount.toLocaleString("en-US", {
-                          minimumFractionDigits: 2,
-                        })}
+                        {formatCurrency(invoice.total)}
                       </p>
                     </div>
 
@@ -177,10 +203,12 @@ const InvoicesPage = () => {
                           invoice.status
                         )}`}
                       >
-                        {invoice.status.charAt(0).toUpperCase() +
-                          invoice.status.slice(1)}
+                        {invoice.status?.charAt(0).toUpperCase() + invoice.status?.slice(1)}
                       </span>
-                      <button className="w-8 h-8 flex items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 transition-colors opacity-0 group-hover:opacity-100">
+                      <button 
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-8 h-8 flex items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 transition-colors opacity-0 group-hover:opacity-100"
+                      >
                         <MoreVertical className="w-4 h-4" />
                       </button>
                     </div>
@@ -199,6 +227,13 @@ const InvoicesPage = () => {
               <p className="text-sm text-neutral-500 mt-1">
                 Create your first invoice to get started
               </p>
+              <button
+                onClick={() => navigate("/invoices/create")}
+                className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                Create Invoice
+              </button>
             </div>
           )}
         </div>

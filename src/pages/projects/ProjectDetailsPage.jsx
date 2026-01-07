@@ -17,6 +17,10 @@ import {
 import { useParams, useNavigate } from '../../utils/router';
 import { supabase } from '../../utils/supabase';
 import { useAuth } from '../../contexts/AuthContext';
+import { useChat } from '../../contexts/ChatContext';
+
+// Import client selector modal
+import ClientSelectorModal from '../../components/modals/ClientSelectorModal';
 
 // Import tab components
 import ProjectOverview from '../../components/project/ProjectOverview';
@@ -29,6 +33,7 @@ const ProjectDetailsPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { openChat } = useChat(); // Get openChat from context
   
   const [activeTab, setActiveTab] = useState('overview');
   const [project, setProject] = useState(null);
@@ -39,6 +44,9 @@ const ProjectDetailsPage = () => {
   const [showCreateMenu, setShowCreateMenu] = useState(false);
   const [showStatusMenu, setShowStatusMenu] = useState(false);
   const [updating, setUpdating] = useState(false);
+  
+  // Client selector modal state
+  const [showClientSelector, setShowClientSelector] = useState(false);
 
   const tabs = [
     { id: 'overview', label: 'Overview' },
@@ -78,7 +86,8 @@ const ProjectDetailsPage = () => {
             id,
             name,
             email,
-            phone
+            phone,
+            address
           )
         `)
         .eq('id', id)
@@ -170,11 +179,12 @@ const ProjectDetailsPage = () => {
     }
   };
 
-  const handleCreateEstimate = () => {
-    setShowCreateMenu(false);
-    navigate(`/projects/${id}/estimates/create?projectName=${encodeURIComponent(project.name)}`);
-  };
-
+  // Handle Create Estimate - Opens AI chat panel + navigates to estimate page
+const handleCreateEstimate = () => {
+  setShowCreateMenu(false);
+  openChat(id); // Pass project ID to chat context
+  navigate(`/projects/${id}/estimates/create?projectName=${encodeURIComponent(project.name)}`);
+};
   const handleDeleteProject = async () => {
     if (!window.confirm('Are you sure you want to delete this project? This action cannot be undone.')) {
       return;
@@ -199,10 +209,21 @@ const ProjectDetailsPage = () => {
     }
   };
 
+  const handleClientSelected = (client) => {
+    setProject({ ...project, clients: client, client_id: client.id });
+    setShowClientSelector(false);
+  };
+
   const renderTabContent = () => {
     switch (activeTab) {
       case 'overview':
-        return <ProjectOverview project={project} onClick={handleCreateEstimate} />;
+        return (
+          <ProjectOverview 
+            project={project} 
+            onClick={handleCreateEstimate}
+            onAddClient={() => setShowClientSelector(true)}
+          />
+        );
       case 'estimates':
         return <ProjectEstimates project={project} onClick={handleCreateEstimate} />;
       case 'invoices':
@@ -212,7 +233,13 @@ const ProjectDetailsPage = () => {
       case 'files':
         return <ProjectFiles project={project} />;
       default:
-        return <ProjectOverview project={project} onClick={handleCreateEstimate} />;
+        return (
+          <ProjectOverview 
+            project={project} 
+            onClick={handleCreateEstimate}
+            onAddClient={() => setShowClientSelector(true)}
+          />
+        );
     }
   };
 
@@ -254,127 +281,133 @@ const ProjectDetailsPage = () => {
   const statusInfo = getStatusInfo();
 
   return (
-    <div className="space-y-6">
-      {/* Error Message */}
-      {error && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
-          <p className="text-sm text-red-700">{error}</p>
-          <button
-            onClick={() => setError(null)}
-            className="ml-auto text-red-600 hover:text-red-700"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
+    <>
+      <div className="space-y-6">
+        {/* Error Message */}
+        {error && (
+          <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-center gap-3">
+            <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
+            <p className="text-sm text-red-700">{error}</p>
+            <button
+              onClick={() => setError(null)}
+              className="ml-auto text-red-600 hover:text-red-700"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <button
-            onClick={handleBack}
-            className="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-neutral-100 transition-colors border border-neutral-200"
-          >
-            <ArrowLeft className="w-5 h-5 text-neutral-600" />
-          </button>
-          <div>
-            <div className="flex items-center gap-3 mb-2">
-              {/* Status Badge with Dropdown */}
-              <div className="relative">
-                <button
-                  onClick={() => setShowStatusMenu(!showStatusMenu)}
-                  className={`px-3 py-1 rounded-lg text-sm font-semibold flex items-center gap-1 transition-all ${statusInfo.color} hover:opacity-80`}
-                  disabled={updating}
-                >
-                  <Sparkles className="w-3 h-3" />
-                  {statusInfo.label}
-                  <ChevronDown className="w-3 h-3" />
-                </button>
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <button
+              onClick={handleBack}
+              className="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-neutral-100 transition-colors"
+            >
+              <ArrowLeft className="w-5 h-5 text-neutral-600" />
+            </button>
+            <div>
+              <div className="flex items-center gap-3 mb-2">
+                {/* Status Badge with Dropdown */}
+                <div className="relative">
+                  <button
+                    onClick={() => setShowStatusMenu(!showStatusMenu)}
+                    className={`px-3 py-1 rounded-lg text-sm font-semibold flex items-center gap-1 transition-all ${statusInfo.color} hover:opacity-80`}
+                    disabled={updating}
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    {statusInfo.label}
+                    <ChevronDown className="w-3 h-3" />
+                  </button>
 
-                {showStatusMenu && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-10"
-                      onClick={() => setShowStatusMenu(false)}
-                    />
-                    <div className="absolute left-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-neutral-200 py-2 z-20">
-                      {statuses.map((status) => (
-                        <button
-                          key={status.value}
-                          onClick={() => handleStatusChange(status.value)}
-                          className={`w-full px-4 py-2 text-left text-sm hover:bg-neutral-50 transition-colors ${
-                            status.value === project?.status?.toLowerCase() ? 'bg-neutral-50 font-medium' : ''
-                          }`}
-                        >
-                          {status.label}
-                        </button>
-                      ))}
-                    </div>
-                  </>
+                  {showStatusMenu && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-10"
+                        onClick={() => setShowStatusMenu(false)}
+                      />
+                      <div className="absolute left-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-neutral-200 py-2 z-20">
+                        {statuses.map((status) => (
+                          <button
+                            key={status.value}
+                            onClick={() => handleStatusChange(status.value)}
+                            className={`w-full px-4 py-2 text-left text-sm hover:bg-neutral-50 transition-colors ${
+                              status.value === project?.status?.toLowerCase() ? 'bg-neutral-50 font-medium' : ''
+                            }`}
+                          >
+                            {status.label}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Client Badge */}
+                {project?.clients ? (
+                  <button
+                    onClick={() => setShowClientSelector(true)}
+                    className="px-3 py-1 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm font-medium flex items-center gap-1 hover:bg-green-100 transition-colors"
+                  >
+                    <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+                    {project.clients.name}
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setShowClientSelector(true)}
+                    className="px-3 py-1 bg-neutral-100 text-neutral-600 rounded-lg text-sm font-medium flex items-center gap-1 hover:bg-neutral-200 transition-colors"
+                  >
+                    <UserX className="w-3 h-3" />
+                    No teammate
+                  </button>
                 )}
               </div>
-
-              {project?.clients ? (
-                <span className="px-3 py-1 bg-neutral-100 text-neutral-600 rounded-lg text-sm font-medium flex items-center gap-1">
-                  <span className="w-2 h-2 bg-green-500 rounded-full"></span>
-                  {project.clients.name}
-                </span>
+              
+              {/* Editable Project Name */}
+              {isEditingName ? (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={tempName}
+                    onChange={(e) => setTempName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSaveName();
+                      if (e.key === 'Escape') handleCancelEdit();
+                    }}
+                    className="text-3xl font-bold text-neutral-900 border-2 border-primary-500 rounded-lg px-3 py-1 focus:outline-none"
+                    autoFocus
+                    disabled={updating}
+                  />
+                  <button
+                    onClick={handleSaveName}
+                    disabled={updating}
+                    className="w-8 h-8 flex items-center justify-center rounded-lg bg-primary-500 text-white hover:bg-primary-600 transition-colors disabled:opacity-50"
+                  >
+                    {updating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-5 h-5" />}
+                  </button>
+                  <button
+                    onClick={handleCancelEdit}
+                    disabled={updating}
+                    className="w-8 h-8 flex items-center justify-center rounded-lg bg-neutral-200 text-neutral-600 hover:bg-neutral-300 transition-colors disabled:opacity-50"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
               ) : (
-                <span className="px-3 py-1 bg-neutral-100 text-neutral-600 rounded-lg text-sm font-medium flex items-center gap-1">
-                  <UserX className="w-3 h-3" />
-                  No client
-                </span>
+                <div className="flex items-center gap-2 group">
+                  <h1 className="text-3xl font-bold text-neutral-900">{project?.name}</h1>
+                  <button
+                    onClick={handleEditName}
+                    className="w-8 h-8 flex items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 transition-colors opacity-0 group-hover:opacity-100"
+                  >
+                    <Edit2 className="w-4 h-4" />
+                  </button>
+                </div>
               )}
             </div>
-            
-            {/* Editable Project Name */}
-            {isEditingName ? (
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={tempName}
-                  onChange={(e) => setTempName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleSaveName();
-                    if (e.key === 'Escape') handleCancelEdit();
-                  }}
-                  className="text-3xl font-bold text-neutral-900 border-2 border-primary-500 rounded-lg px-3 py-1 focus:outline-none"
-                  autoFocus
-                  disabled={updating}
-                />
-                <button
-                  onClick={handleSaveName}
-                  disabled={updating}
-                  className="w-8 h-8 flex items-center justify-center rounded-lg bg-primary-500 text-white hover:bg-primary-600 transition-colors disabled:opacity-50"
-                >
-                  {updating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-5 h-5" />}
-                </button>
-                <button
-                  onClick={handleCancelEdit}
-                  disabled={updating}
-                  className="w-8 h-8 flex items-center justify-center rounded-lg bg-neutral-200 text-neutral-600 hover:bg-neutral-300 transition-colors disabled:opacity-50"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 group">
-                <h1 className="text-3xl font-bold text-neutral-900">{project?.name}</h1>
-                <button
-                  onClick={handleEditName}
-                  className="w-8 h-8 flex items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 transition-colors opacity-0 group-hover:opacity-100"
-                >
-                  <Edit2 className="w-4 h-4" />
-                </button>
-              </div>
-            )}
           </div>
-        </div>
 
-        <div className="flex items-center gap-3">
-          {/* More Options Menu */}
-          <div className="relative">
+          <div className="flex items-center gap-3">
             <button 
               className="px-4 py-2 bg-white border-2 border-neutral-200 text-neutral-700 font-semibold rounded-xl hover:border-neutral-300 transition-all"
               onClick={handleDeleteProject}
@@ -383,103 +416,111 @@ const ProjectDetailsPage = () => {
               {updating ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
               ) : (
-                <Trash2 className="w-5 h-5 text-red-600" />
+                <MoreVertical className="w-5 h-5" />
               )}
             </button>
-          </div>
-          
-          {/* Create Dropdown */}
-          <div className="relative">
-            <button
-              onClick={() => setShowCreateMenu(!showCreateMenu)}
-              className="px-6 py-2.5 bg-gradient-to-r from-primary-500 to-primary-600 text-white font-semibold rounded-xl shadow-primary hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex items-center gap-2"
-            >
-              Create
-              <ChevronDown className="w-4 h-4" />
-            </button>
+            
+            {/* Create Dropdown */}
+            <div className="relative">
+              <button
+                onClick={() => setShowCreateMenu(!showCreateMenu)}
+                className="px-6 py-2.5 bg-gradient-to-r from-primary-500 to-primary-600 text-white font-semibold rounded-xl shadow-primary hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex items-center gap-2"
+              >
+                Create
+                <ChevronDown className="w-4 h-4" />
+              </button>
 
-            {showCreateMenu && (
-              <>
-                <div
-                  className="fixed inset-0 z-10"
-                  onClick={() => setShowCreateMenu(false)}
-                />
-                <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-neutral-200 py-2 z-20">
-                  <button
-                    onClick={handleCreateEstimate}
-                    className="w-full px-4 py-2 text-left text-neutral-700 hover:bg-neutral-50 transition-colors"
-                  >
-                    Estimate
-                  </button>
-                  <button
-                    onClick={() => {
-                      setShowCreateMenu(false);
-                      navigate(`/projects/${id}/invoices/create`);
-                    }}
-                    className="w-full px-4 py-2 text-left text-neutral-700 hover:bg-neutral-50 transition-colors"
-                  >
-                    Invoice
-                  </button>
-                  <button
-                    onClick={() => {
-                      setShowCreateMenu(false);
-                    }}
-                    className="w-full px-4 py-2 text-left text-neutral-700 hover:bg-neutral-50 transition-colors"
-                  >
-                    Document
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Project ID */}
-      <div className="text-sm text-neutral-600">
-        {project?.id}
-      </div>
-
-      {/* Tabs + Activity/Comments */}
-      <div className="flex items-center justify-between border-b border-neutral-200">
-        {/* Tabs */}
-        <div className="flex items-center gap-1">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-6 py-3 font-medium transition-all relative ${
-                activeTab === tab.id
-                  ? 'text-primary-600'
-                  : 'text-neutral-600 hover:text-neutral-900'
-              }`}
-            >
-              {tab.label}
-              {activeTab === tab.id && (
-                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary-600 rounded-t-full"></div>
+              {showCreateMenu && (
+                <>
+                  <div
+                    className="fixed inset-0 z-10"
+                    onClick={() => setShowCreateMenu(false)}
+                  />
+                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-neutral-200 py-2 z-20">
+                    <button
+                      onClick={handleCreateEstimate}
+                      className="w-full px-4 py-2 text-left text-neutral-700 hover:bg-neutral-50 transition-colors"
+                    >
+                      Estimate
+                    </button>
+                    <button
+                      onClick={() => {
+                        setShowCreateMenu(false);
+                        navigate(`/projects/${id}/invoices/create`);
+                      }}
+                      className="w-full px-4 py-2 text-left text-neutral-700 hover:bg-neutral-50 transition-colors"
+                    >
+                      Invoice
+                    </button>
+                    <button
+                      onClick={() => {
+                        setShowCreateMenu(false);
+                      }}
+                      className="w-full px-4 py-2 text-left text-neutral-700 hover:bg-neutral-50 transition-colors"
+                    >
+                      Document
+                    </button>
+                  </div>
+                </>
               )}
+            </div>
+          </div>
+        </div>
+
+        {/* Project ID */}
+        <div className="text-sm text-neutral-600">
+          {project?.id}
+        </div>
+
+        {/* Tabs + Activity/Comments */}
+        <div className="flex items-center justify-between border-b border-neutral-200">
+          {/* Tabs */}
+          <div className="flex items-center gap-1">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-6 py-3 font-medium transition-all relative ${
+                  activeTab === tab.id
+                    ? 'text-primary-600'
+                    : 'text-neutral-600 hover:text-neutral-900'
+                }`}
+              >
+                {tab.label}
+                {activeTab === tab.id && (
+                  <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary-600 rounded-t-full"></div>
+                )}
+              </button>
+            ))}
+          </div>
+
+          {/* Activity & Comments */}
+          <div className="flex items-center gap-4 pb-3">
+            <button className="flex items-center gap-2 px-4 py-2 text-neutral-600 hover:text-neutral-900 font-medium transition-colors">
+              <Clock className="w-4 h-4" />
+              <span>Activity</span>
             </button>
-          ))}
+            <button className="flex items-center gap-2 px-4 py-2 text-neutral-600 hover:text-neutral-900 font-medium transition-colors">
+              <MessageSquare className="w-4 h-4" />
+              <span>Comments</span>
+            </button>
+          </div>
         </div>
 
-        {/* Activity & Comments */}
-        <div className="flex items-center gap-4 pb-3">
-          <button className="flex items-center gap-2 px-4 py-2 text-neutral-600 hover:text-neutral-900 font-medium transition-colors">
-            <Clock className="w-4 h-4" />
-            <span>Activity</span>
-          </button>
-          <button className="flex items-center gap-2 px-4 py-2 text-neutral-600 hover:text-neutral-900 font-medium transition-colors">
-            <MessageSquare className="w-4 h-4" />
-            <span>Comments</span>
-          </button>
+        {/* Tab Content */}
+        <div className="min-h-[500px]">
+          {renderTabContent()}
         </div>
       </div>
 
-      {/* Tab Content */}
-      <div className="min-h-[500px]">
-        {renderTabContent()}
-      </div>
-    </div>
+      {/* Client Selector Modal */}
+      <ClientSelectorModal
+        isOpen={showClientSelector}
+        onClose={() => setShowClientSelector(false)}
+        projectId={id}
+        onClientSelected={handleClientSelected}
+      />
+    </>
   );
 };
 
