@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Search, 
-  Plus, 
-  MoreVertical, 
+import React, { useState, useEffect } from "react";
+import {
+  Search,
+  Plus,
+  MoreVertical,
   Sparkles,
   ChevronLeft,
   ChevronRight,
@@ -16,20 +16,20 @@ import {
   Eye,
   Archive,
   Copy,
-  TrendingUp
-} from 'lucide-react';
+  TrendingUp,
+} from "lucide-react";
 
-import { useNavigate } from '../../utils/router';
-import { supabase } from '../../utils/supabase';
-import { useAuth } from '../../contexts/AuthContext';
+import { useNavigate } from "../../utils/router";
+import { supabase } from "../../utils/supabase";
+import { useAuth } from "../../contexts/AuthContext";
 
 const ProjectsPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  
-  const [activeTab, setActiveTab] = useState('all');
-  const [viewMode, setViewMode] = useState('list');
-  const [searchQuery, setSearchQuery] = useState('');
+
+  const [activeTab, setActiveTab] = useState("all");
+  const [viewMode, setViewMode] = useState("list");
+  const [searchQuery, setSearchQuery] = useState("");
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -41,20 +41,24 @@ const ProjectsPage = () => {
     draft: 0,
     bidding: 0,
     approved: 0,
-    'in-progress': 0,
+    "in-progress": 0,
     completed: 0,
-    archived: 0
+    archived: 0,
   });
 
   const tabs = [
-    { id: 'all', label: 'All', count: statusCounts.all },
-    { id: 'lead', label: 'Lead', count: statusCounts.lead },
-    { id: 'draft', label: 'Draft', count: statusCounts.draft },
-    { id: 'bidding', label: 'Bidding', count: statusCounts.bidding },
-    { id: 'approved', label: 'Approved', count: statusCounts.approved },
-    { id: 'in-progress', label: 'In progress', count: statusCounts['in-progress'] },
-    { id: 'completed', label: 'Completed', count: statusCounts.completed },
-    { id: 'archived', label: 'Archived', count: statusCounts.archived }
+    { id: "all", label: "All", count: statusCounts.all },
+    { id: "lead", label: "Lead", count: statusCounts.lead },
+    { id: "draft", label: "Draft", count: statusCounts.draft },
+    { id: "bidding", label: "Bidding", count: statusCounts.bidding },
+    { id: "approved", label: "Approved", count: statusCounts.approved },
+    {
+      id: "in-progress",
+      label: "In progress",
+      count: statusCounts["in-progress"],
+    },
+    { id: "completed", label: "Completed", count: statusCounts.completed },
+    { id: "archived", label: "Archived", count: statusCounts.archived },
   ];
 
   // Fetch projects from Supabase
@@ -76,34 +80,36 @@ const ProjectsPage = () => {
       setLoading(true);
       setError(null);
 
-      console.log('Fetching projects for user:', user.id);
+      console.log("Fetching projects for user:", user.id);
 
       // Fetch projects with client information
       const response = await supabase
-        .from('projects')
-        .select(`
+        .from("projects")
+        .select(
+          `
           *,
           clients (
             id,
             name,
             email
           )
-        `)
-        .eq('profile_id', user.id)
-        .order('created_at', { ascending: false });
+        `
+        )
+        .eq("profile_id", user.id)
+        .order("created_at", { ascending: false });
 
-      console.log('Supabase response:', response);
+      console.log("Supabase response:", response);
 
       if (response.error) {
-        console.error('Supabase error:', response.error);
+        console.error("Supabase error:", response.error);
         throw response.error;
       }
 
       const data = response.data || [];
-      console.log('Projects data:', data);
+      console.log("Projects data:", data);
 
       setProjects(data);
-      
+
       // Calculate status counts
       const counts = {
         all: data.length,
@@ -111,23 +117,23 @@ const ProjectsPage = () => {
         draft: 0,
         bidding: 0,
         approved: 0,
-        'in-progress': 0,
+        "in-progress": 0,
         completed: 0,
-        archived: 0
+        archived: 0,
       };
 
-      data.forEach(project => {
-        const status = project.status?.toLowerCase() || 'lead';
+      data.forEach((project) => {
+        const status = project.status?.toLowerCase() || "lead";
         if (counts.hasOwnProperty(status)) {
           counts[status]++;
         }
       });
 
-      console.log('Status counts:', counts);
+      console.log("Status counts:", counts);
       setStatusCounts(counts);
     } catch (err) {
-      console.error('Error fetching projects:', err);
-      setError(err.message || 'Failed to load projects. Please try again.');
+      console.error("Error fetching projects:", err);
+      setError(err.message || "Failed to load projects. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -137,12 +143,12 @@ const ProjectsPage = () => {
     try {
       // Create new project in database
       const { data: newProject, error: createError } = await supabase
-        .from('projects')
+        .from("projects")
         .insert({
           profile_id: user.id,
-          name: 'Untitled project',
-          status: 'lead',
-          total_amount: 0
+          name: "Untitled project",
+          status: "lead",
+          total_amount: 0,
         })
         .select()
         .single();
@@ -152,49 +158,48 @@ const ProjectsPage = () => {
       // Navigate to the new project
       navigate(`/projects/${newProject.id}`);
     } catch (err) {
-      console.error('Error creating project:', err);
-      setError('Failed to create project. Please try again.');
+      console.error("Error creating project:", err);
+      setError("Failed to create project. Please try again.");
     }
   };
 
- const handleDeleteProject = async (projectId) => {
+  const handleDeleteProject = async (projectId) => {
     try {
       // Close modals first
       setDeleteConfirm(null);
       setActiveMenu(null);
 
-      console.log('Deleting project:', projectId);
+      console.log("Deleting project:", projectId);
 
       // Delete project - CASCADE will handle all related records
       const { error: deleteError } = await supabase
-        .from('projects')
+        .from("projects")
         .delete()
-        .eq('id', projectId)
-        .eq('profile_id', user.id);
+        .eq("id", projectId)
+        .eq("profile_id", user.id);
 
       if (deleteError) {
-        console.error('Delete error:', deleteError);
+        console.error("Delete error:", deleteError);
         throw deleteError;
       }
 
-      console.log('Project deleted successfully');
+      console.log("Project deleted successfully");
 
       // Refresh projects list
       await fetchProjects();
     } catch (err) {
-      console.error('Error deleting project:', err);
-      setError(err.message || 'Failed to delete project. Please try again.');
+      console.error("Error deleting project:", err);
+      setError(err.message || "Failed to delete project. Please try again.");
     }
-  }; 
-  
+  };
 
   const handleDuplicateProject = async (projectId) => {
     try {
-      const project = projects.find(p => p.id === projectId);
+      const project = projects.find((p) => p.id === projectId);
       if (!project) return;
 
       const { data: duplicated, error: dupError } = await supabase
-        .from('projects')
+        .from("projects")
         .insert({
           profile_id: user.id,
           name: `${project.name} (Copy)`,
@@ -202,7 +207,7 @@ const ProjectsPage = () => {
           total_amount: project.total_amount,
           client_id: project.client_id,
           description: project.description,
-          address: project.address
+          address: project.address,
         })
         .select()
         .single();
@@ -213,21 +218,21 @@ const ProjectsPage = () => {
       // Refresh projects list
       await fetchProjects();
     } catch (err) {
-      console.error('Error duplicating project:', err);
-      setError('Failed to duplicate project. Please try again.');
+      console.error("Error duplicating project:", err);
+      setError("Failed to duplicate project. Please try again.");
     }
   };
 
   const handleArchiveProject = async (projectId) => {
     try {
       const { error: updateError } = await supabase
-        .from('projects')
-        .update({ 
-          status: 'archived',
-          updated_at: new Date().toISOString()
+        .from("projects")
+        .update({
+          status: "archived",
+          updated_at: new Date().toISOString(),
         })
-        .eq('id', projectId)
-        .eq('profile_id', user.id);
+        .eq("id", projectId)
+        .eq("profile_id", user.id);
 
       if (updateError) throw updateError;
 
@@ -235,8 +240,8 @@ const ProjectsPage = () => {
       // Refresh projects list
       await fetchProjects();
     } catch (err) {
-      console.error('Error archiving project:', err);
-      setError('Failed to archive project. Please try again.');
+      console.error("Error archiving project:", err);
+      setError("Failed to archive project. Please try again.");
     }
   };
 
@@ -245,48 +250,48 @@ const ProjectsPage = () => {
   };
 
   const scrollTabs = (direction) => {
-    const container = document.getElementById('tabs-container');
+    const container = document.getElementById("tabs-container");
     const scrollAmount = 200;
     if (container) {
       container.scrollBy({
-        left: direction === 'left' ? -scrollAmount : scrollAmount,
-        behavior: 'smooth'
+        left: direction === "left" ? -scrollAmount : scrollAmount,
+        behavior: "smooth",
       });
     }
   };
 
-  const filteredProjects = projects.filter(project => {
-    const matchesSearch = 
+  const filteredProjects = projects.filter((project) => {
+    const matchesSearch =
       project.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       project.id?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       project.clients?.name?.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    const matchesTab = activeTab === 'all' || 
-      project.status?.toLowerCase() === activeTab;
-    
+
+    const matchesTab =
+      activeTab === "all" || project.status?.toLowerCase() === activeTab;
+
     return matchesSearch && matchesTab;
   });
 
   const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
       minimumFractionDigits: 2,
-      maximumFractionDigits: 2
+      maximumFractionDigits: 2,
     }).format(amount || 0);
   };
 
   const getStatusBadgeColor = (status) => {
     const colors = {
-      'lead': 'bg-blue-100 text-blue-700',
-      'draft': 'bg-neutral-100 text-neutral-700',
-      'bidding': 'bg-yellow-100 text-yellow-700',
-      'approved': 'bg-green-100 text-green-700',
-      'in-progress': 'bg-primary-100 text-primary-700',
-      'completed': 'bg-emerald-100 text-emerald-700',
-      'archived': 'bg-neutral-100 text-neutral-500'
+      lead: "bg-blue-100 text-blue-700",
+      draft: "bg-neutral-100 text-neutral-700",
+      bidding: "bg-yellow-100 text-yellow-700",
+      approved: "bg-green-100 text-green-700",
+      "in-progress": "bg-primary-100 text-primary-700",
+      completed: "bg-emerald-100 text-emerald-700",
+      archived: "bg-neutral-100 text-neutral-500",
     };
-    return colors[status?.toLowerCase()] || 'bg-neutral-100 text-neutral-700';
+    return colors[status?.toLowerCase()] || "bg-neutral-100 text-neutral-700";
   };
 
   if (loading) {
@@ -318,7 +323,7 @@ const ProjectsPage = () => {
       {/* Delete Confirmation Modal */}
       {deleteConfirm && (
         <>
-          <div 
+          <div
             className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40"
             onClick={() => setDeleteConfirm(null)}
           />
@@ -329,13 +334,18 @@ const ProjectsPage = () => {
                   <Trash2 className="w-6 h-6 text-red-600" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-neutral-900">Delete Project</h3>
-                  <p className="text-sm text-neutral-600">This action cannot be undone</p>
+                  <h3 className="text-lg font-bold text-neutral-900">
+                    Delete Project
+                  </h3>
+                  <p className="text-sm text-neutral-600">
+                    This action cannot be undone
+                  </p>
                 </div>
               </div>
               <p className="text-neutral-700 mb-6">
-                Are you sure you want to delete <strong>{deleteConfirm.name}</strong>? 
-                All estimates, invoices, and documents will be permanently deleted.
+                Are you sure you want to delete{" "}
+                <strong>{deleteConfirm.name}</strong>? All estimates, invoices,
+                and documents will be permanently deleted.
               </p>
               <div className="flex items-center gap-3">
                 <button
@@ -373,7 +383,7 @@ const ProjectsPage = () => {
           </div>
 
           {/* New Project Button */}
-          <button 
+          <button
             onClick={handleCreateProject}
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-primary-500 to-primary-600 text-white font-semibold rounded-xl shadow-primary hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
           >
@@ -388,14 +398,14 @@ const ProjectsPage = () => {
         <div className="flex items-center gap-2">
           {/* Left Arrow */}
           <button
-            onClick={() => scrollTabs('left')}
+            onClick={() => scrollTabs("left")}
             className="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-lg hover:bg-neutral-100 transition-colors"
           >
             <ChevronLeft className="w-5 h-5 text-neutral-600" />
           </button>
 
           {/* Tabs Container */}
-          <div 
+          <div
             id="tabs-container"
             className="flex-1 flex items-center gap-2 overflow-x-hidden scroll-smooth"
           >
@@ -405,16 +415,18 @@ const ProjectsPage = () => {
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex-shrink-0 px-4 py-2 rounded-xl font-medium transition-all duration-200 whitespace-nowrap ${
                   activeTab === tab.id
-                    ? 'bg-primary-50 text-primary-700 shadow-sm'
-                    : 'text-neutral-600 hover:bg-neutral-50'
+                    ? "bg-primary-50 text-primary-700 shadow-sm"
+                    : "text-neutral-600 hover:bg-neutral-50"
                 }`}
               >
                 {tab.label}
-                <span className={`ml-2 px-2 py-0.5 rounded-md text-xs font-semibold ${
-                  activeTab === tab.id
-                    ? 'bg-primary-100 text-primary-700'
-                    : 'bg-neutral-100 text-neutral-600'
-                }`}>
+                <span
+                  className={`ml-2 px-2 py-0.5 rounded-md text-xs font-semibold ${
+                    activeTab === tab.id
+                      ? "bg-primary-100 text-primary-700"
+                      : "bg-neutral-100 text-neutral-600"
+                  }`}
+                >
                   {tab.count}
                 </span>
               </button>
@@ -423,7 +435,7 @@ const ProjectsPage = () => {
 
           {/* Right Arrow */}
           <button
-            onClick={() => scrollTabs('right')}
+            onClick={() => scrollTabs("right")}
             className="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-lg hover:bg-neutral-100 transition-colors"
           >
             <ChevronRight className="w-5 h-5 text-neutral-600" />
@@ -432,21 +444,21 @@ const ProjectsPage = () => {
           {/* View Mode Toggle */}
           <div className="flex-shrink-0 flex items-center gap-1 ml-2 p-1 bg-neutral-100 rounded-lg">
             <button
-              onClick={() => setViewMode('grid')}
+              onClick={() => setViewMode("grid")}
               className={`p-2 rounded-md transition-colors ${
-                viewMode === 'grid'
-                  ? 'bg-white text-primary-600 shadow-sm'
-                  : 'text-neutral-600 hover:text-neutral-900'
+                viewMode === "grid"
+                  ? "bg-white text-primary-600 shadow-sm"
+                  : "text-neutral-600 hover:text-neutral-900"
               }`}
             >
               <LayoutGrid className="w-4 h-4" />
             </button>
             <button
-              onClick={() => setViewMode('list')}
+              onClick={() => setViewMode("list")}
               className={`p-2 rounded-md transition-colors ${
-                viewMode === 'list'
-                  ? 'bg-white text-primary-600 shadow-sm'
-                  : 'text-neutral-600 hover:text-neutral-900'
+                viewMode === "list"
+                  ? "bg-white text-primary-600 shadow-sm"
+                  : "text-neutral-600 hover:text-neutral-900"
               }`}
             >
               <List className="w-4 h-4" />
@@ -466,7 +478,9 @@ const ProjectsPage = () => {
           <div>
             <p className="font-semibold text-neutral-900">Next steps</p>
             <p className="text-sm text-neutral-600">
-              {projects.length === 0 ? 'Create your first project' : 'Keep building your business'}
+              {projects.length === 0
+                ? "Create your first project"
+                : "Keep building your business"}
             </p>
           </div>
         </div>
@@ -476,7 +490,7 @@ const ProjectsPage = () => {
       </div>
 
       {/* Projects List */}
-      <div className="bg-white rounded-2xl border border-neutral-200 overflow-hidden">
+      <div className="bg-white rounded-2xl border border-neutral-200 ">
         <div className="divide-y divide-neutral-200">
           {filteredProjects.map((project) => (
             <div
@@ -485,7 +499,7 @@ const ProjectsPage = () => {
             >
               <div className="flex items-center justify-between gap-4">
                 {/* Project Name & Client */}
-                <div 
+                <div
                   className="flex-1 min-w-0 cursor-pointer"
                   onClick={() => handleProjectClick(project.id)}
                 >
@@ -493,7 +507,9 @@ const ProjectsPage = () => {
                     {project.name}
                   </h4>
                   <div className="flex items-center gap-2 text-sm text-neutral-500">
-                    <span className="font-mono">PRJ-{project.id.slice(0, 8)}</span>
+                    <span className="font-mono">
+                      PRJ-{project.id.slice(0, 8)}
+                    </span>
                     {project.clients && (
                       <>
                         <span>•</span>
@@ -504,9 +520,14 @@ const ProjectsPage = () => {
                 </div>
 
                 {/* Status Badge */}
-                <span className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold ${getStatusBadgeColor(project.status)}`}>
+                <span
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold ${getStatusBadgeColor(
+                    project.status
+                  )}`}
+                >
                   <Sparkles className="w-3 h-3" />
-                  {(project.status || 'Lead').charAt(0).toUpperCase() + (project.status || 'lead').slice(1)}
+                  {(project.status || "Lead").charAt(0).toUpperCase() +
+                    (project.status || "lead").slice(1)}
                 </span>
 
                 {/* Amount */}
@@ -519,72 +540,74 @@ const ProjectsPage = () => {
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      setActiveMenu(activeMenu === project.id ? null : project.id);
+                      setActiveMenu(
+                        activeMenu === project.id ? null : project.id
+                      );
                     }}
                     className="w-8 h-8 flex items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 transition-colors"
                   >
                     <MoreVertical className="w-4 h-4" />
                   </button>
 
-         {activeMenu === project.id && (
-       <>
-    <div
-      className="fixed inset-0"
-      style={{ zIndex: 9998 }}
-      onClick={() => setActiveMenu(null)}
-    />
-    <div 
-      className="absolute right-0 top-full mt-2 w-56 bg-white rounded-xl shadow-2xl border border-neutral-200 py-2"
-      style={{ zIndex: 9999 }}
-    >
-      <button
-        onClick={() => {
-          setActiveMenu(null);
-          handleProjectClick(project.id);
-        }}
-        className="w-full px-4 py-2.5 text-left text-neutral-700 hover:bg-neutral-50 transition-colors flex items-center gap-3 text-sm"
-      >
-        <Eye className="w-4 h-4" />
-        View Details
-      </button>
-      <button
-        onClick={() => {
-          setActiveMenu(null);
-          handleProjectClick(project.id);
-        }}
-        className="w-full px-4 py-2.5 text-left text-neutral-700 hover:bg-neutral-50 transition-colors flex items-center gap-3 text-sm"
-      >
-        <Edit2 className="w-4 h-4" />
-        Edit Project
-      </button>
-      <button
-        onClick={() => handleDuplicateProject(project.id)}
-        className="w-full px-4 py-2.5 text-left text-neutral-700 hover:bg-neutral-50 transition-colors flex items-center gap-3 text-sm"
-      >
-        <Copy className="w-4 h-4" />
-        Duplicate
-      </button>
-      <button
-        onClick={() => handleArchiveProject(project.id)}
-        className="w-full px-4 py-2.5 text-left text-neutral-700 hover:bg-neutral-50 transition-colors flex items-center gap-3 text-sm"
-      >
-        <Archive className="w-4 h-4" />
-        Archive
-      </button>
-      <div className="border-t border-neutral-200 my-1" />
-      <button
-        onClick={() => {
-          setActiveMenu(null);
-          setDeleteConfirm(project);
-        }}
-        className="w-full px-4 py-2.5 text-left text-red-600 hover:bg-red-50 transition-colors flex items-center gap-3 text-sm font-medium"
-      >
-        <Trash2 className="w-4 h-4" />
-        Delete
-            </button>
-             </div>
-  </>
-)}
+                  {activeMenu === project.id && (
+                    <>
+                      <div
+                        className="fixed inset-0"
+                        style={{ zIndex: 9998 }}
+                        onClick={() => setActiveMenu(null)}
+                      />
+                      <div
+                        className="absolute right-0 top-full mt-2 w-56 bg-white rounded-xl shadow-2xl border border-neutral-200 py-2"
+                        style={{ zIndex: 9999 }}
+                      >
+                        <button
+                          onClick={() => {
+                            setActiveMenu(null);
+                            handleProjectClick(project.id);
+                          }}
+                          className="w-full px-4 py-2.5 text-left text-neutral-700 hover:bg-neutral-50 transition-colors flex items-center gap-3 text-sm"
+                        >
+                          <Eye className="w-4 h-4" />
+                          View Details
+                        </button>
+                        <button
+                          onClick={() => {
+                            setActiveMenu(null);
+                            handleProjectClick(project.id);
+                          }}
+                          className="w-full px-4 py-2.5 text-left text-neutral-700 hover:bg-neutral-50 transition-colors flex items-center gap-3 text-sm"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                          Edit Project
+                        </button>
+                        <button
+                          onClick={() => handleDuplicateProject(project.id)}
+                          className="w-full px-4 py-2.5 text-left text-neutral-700 hover:bg-neutral-50 transition-colors flex items-center gap-3 text-sm"
+                        >
+                          <Copy className="w-4 h-4" />
+                          Duplicate
+                        </button>
+                        <button
+                          onClick={() => handleArchiveProject(project.id)}
+                          className="w-full px-4 py-2.5 text-left text-neutral-700 hover:bg-neutral-50 transition-colors flex items-center gap-3 text-sm"
+                        >
+                          <Archive className="w-4 h-4" />
+                          Archive
+                        </button>
+                        <div className="border-t border-neutral-200 my-1" />
+                        <button
+                          onClick={() => {
+                            setActiveMenu(null);
+                            setDeleteConfirm(project);
+                          }}
+                          className="w-full px-4 py-2.5 text-left text-red-600 hover:bg-red-50 transition-colors flex items-center gap-3 text-sm font-medium"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          Delete
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -598,12 +621,12 @@ const ProjectsPage = () => {
               <Search className="w-8 h-8 text-neutral-400" />
             </div>
             <h3 className="text-lg font-semibold text-neutral-900 mb-2">
-              {searchQuery ? 'No projects found' : 'No projects yet'}
+              {searchQuery ? "No projects found" : "No projects yet"}
             </h3>
             <p className="text-neutral-600 mb-4">
-              {searchQuery 
-                ? 'Try adjusting your search or filters' 
-                : 'Create your first project to get started'}
+              {searchQuery
+                ? "Try adjusting your search or filters"
+                : "Create your first project to get started"}
             </p>
             {!searchQuery && (
               <button
@@ -629,7 +652,13 @@ const ProjectsPage = () => {
               <div>
                 <p className="text-sm text-neutral-600">Active Projects</p>
                 <p className="text-xl font-bold text-neutral-900">
-                  {projects.filter(p => ['lead', 'bidding', 'approved', 'in-progress'].includes(p.status?.toLowerCase())).length}
+                  {
+                    projects.filter((p) =>
+                      ["lead", "bidding", "approved", "in-progress"].includes(
+                        p.status?.toLowerCase()
+                      )
+                    ).length
+                  }
                 </p>
               </div>
             </div>
@@ -642,7 +671,9 @@ const ProjectsPage = () => {
               <div>
                 <p className="text-sm text-neutral-600">Total Value</p>
                 <p className="text-xl font-bold text-neutral-900">
-                  {formatCurrency(projects.reduce((sum, p) => sum + (p.total_amount || 0), 0))}
+                  {formatCurrency(
+                    projects.reduce((sum, p) => sum + (p.total_amount || 0), 0)
+                  )}
                 </p>
               </div>
             </div>
@@ -655,7 +686,11 @@ const ProjectsPage = () => {
               <div>
                 <p className="text-sm text-neutral-600">Completed</p>
                 <p className="text-xl font-bold text-neutral-900">
-                  {projects.filter(p => p.status?.toLowerCase() === 'completed').length}
+                  {
+                    projects.filter(
+                      (p) => p.status?.toLowerCase() === "completed"
+                    ).length
+                  }
                 </p>
               </div>
             </div>
