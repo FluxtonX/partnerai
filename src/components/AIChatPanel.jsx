@@ -603,13 +603,13 @@ const AIChatPanel = ({ user, onClose, projectId }) => {
                     : "bg-neutral-100 text-neutral-900"
                 }`}
               >
-                <p className="text-sm leading-relaxed whitespace-pre-line">
+            
                   <div className="prose prose-sm md:prose-base max-w-none">
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>
                       {message.content}
                     </ReactMarkdown>
                   </div>
-                </p>
+                
               </div>
               <p className="text-xs text-neutral-500 mt-1 px-1">
                 {formatTime(message.timestamp)}

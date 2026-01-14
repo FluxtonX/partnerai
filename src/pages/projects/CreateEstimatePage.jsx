@@ -1,64 +1,133 @@
-import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Plus, Trash2, MoreVertical, Loader2, AlertCircle, X } from 'lucide-react';
-import { useNavigate, useParams } from '../../utils/router';
-import { supabase } from '../../utils/supabase';
-import { useAuth } from '../../contexts/AuthContext';
+import React, { useState, useEffect } from "react";
+import {
+  ArrowLeft,
+  Plus,
+  Trash2,
+  Loader2,
+  AlertCircle,
+  X,
+  Save,
+} from "lucide-react";
+import { useNavigate, useParams } from "../../utils/router";
+import { supabase } from "../../utils/supabase";
+import { useAuth } from "../../contexts/AuthContext";
+import CostTypeDropdown from "../../components/estimate/CostTypeDropdown";
+import UnitDropdown from "../../components/estimate/UnitDropdown";
 
 const CreateEstimatePage = () => {
   const navigate = useNavigate();
-  const { id: projectId } = useParams();
+  const { id: projectId, estimateId } = useParams();
   const { user } = useAuth();
-  
-  // Get project name from URL params
+
+  // Determine if we're in edit mode
+  const isEditMode = !!estimateId;
+
   const urlParams = new URLSearchParams(window.location.search);
-  const projectName = urlParams.get('projectName') || 'Untitled project';
-  
-  const [estimateName, setEstimateName] = useState(`${projectName} estimate`);
+  const projectName = urlParams.get("projectName") || "Untitled project";
+
+  const [estimateName, setEstimateName] = useState(
+    isEditMode ? "" : `${projectName} estimate`
+  );
   const [items, setItems] = useState([
     {
       id: 1,
-      item: 'Site Preparation and Clearing',
+      item: "",
       quantity: 1,
-      unit: 'EA',
-      unitCost: 500,
-      costType: 'Labor + Material',
-      builderCost: 500.00,
+      unit: "EA",
+      unitCost: 0,
+      costType: "Material",
+      builderCost: 0,
       markup: 0,
-      clientCost: 500.00
-    }
+      clientCost: 0,
+    },
   ]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(isEditMode);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
 
-  const costTypes = ['Labor + Material', 'Material', 'Labor', 'Equipment', 'Subcontractor'];
-  const units = ['EA', 'CY', 'TON', 'SF', 'LF', 'SY', 'LB', 'GAL', 'HR', 'DAY'];
-
-  // Verify project exists on mount
+  // Fetch existing estimate data if in edit mode
   useEffect(() => {
-    verifyProject();
-  }, [projectId, user]);
+    if (isEditMode) {
+      fetchEstimateData();
+    } else {
+      verifyProject();
+    }
+  }, [estimateId, projectId, user]);
+
+  const fetchEstimateData = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      // Fetch estimate details
+      const { data: estimateData, error: estimateError } = await supabase
+        .from("estimates")
+        .select("*")
+        .eq("id", estimateId)
+        .eq("profile_id", user.id)
+        .single();
+
+      if (estimateError) {
+        if (estimateError.code === "PGRST116") {
+          throw new Error("Estimate not found");
+        }
+        throw estimateError;
+      }
+
+      setEstimateName(estimateData.name);
+
+      // Fetch estimate items
+      const { data: itemsData, error: itemsError } = await supabase
+        .from("estimate_items")
+        .select("*")
+        .eq("estimate_id", estimateId)
+        .order("created_at", { ascending: true });
+
+      if (itemsError) throw itemsError;
+
+      // Transform database items to component state format
+      if (itemsData && itemsData.length > 0) {
+        const formattedItems = itemsData.map((item, index) => ({
+          id: item.id || Date.now() + index,
+          item: item.item || "",
+          quantity: item.quantity || 0,
+          unit: item.unit || "EA",
+          unitCost: item.unit_cost || 0,
+          costType: item.cost_type || "Material",
+          builderCost: item.builder_cost || 0,
+          markup: item.markup || 0,
+          clientCost: item.client_cost || 0,
+        }));
+        setItems(formattedItems);
+      }
+    } catch (err) {
+      console.error("Error fetching estimate:", err);
+      setError(err.message || "Failed to load estimate");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const verifyProject = async () => {
     try {
       setLoading(true);
-      
+
       const { data, error: fetchError } = await supabase
-        .from('projects')
-        .select('id, name')
-        .eq('id', projectId)
-        .eq('profile_id', user.id)
+        .from("projects")
+        .select("id, name")
+        .eq("id", projectId)
+        .eq("profile_id", user.id)
         .single();
 
       if (fetchError) {
-        if (fetchError.code === 'PGRST116') {
-          throw new Error('Project not found');
+        if (fetchError.code === "PGRST116") {
+          throw new Error("Project not found");
         }
         throw fetchError;
       }
     } catch (err) {
-      console.error('Error verifying project:', err);
-      setError(err.message || 'Failed to load project');
+      console.error("Error verifying project:", err);
+      setError(err.message || "Failed to load project");
     } finally {
       setLoading(false);
     }
@@ -71,58 +140,66 @@ const CreateEstimatePage = () => {
   const handleAddItem = () => {
     const newItem = {
       id: Date.now(),
-      item: '',
+      item: "",
       quantity: 1,
-      unit: 'EA',
+      unit: "EA",
       unitCost: 0,
-      costType: 'Material',
+      costType: "Material",
       builderCost: 0,
       markup: 0,
-      clientCost: 0
+      clientCost: 0,
     };
     setItems([...items, newItem]);
   };
 
   const handleDeleteItem = (id) => {
     if (items.length === 1) {
-      setError('You must have at least one item in the estimate');
+      setError("You must have at least one item in the estimate");
       return;
     }
-    setItems(items.filter(item => item.id !== id));
+    setItems(items.filter((item) => item.id !== id));
   };
 
   const handleUpdateItem = (id, field, value) => {
-    setItems(items.map(item => {
-      if (item.id === id) {
-        const updatedItem = { ...item, [field]: value };
-        
-        // Auto-calculate costs
-        if (['quantity', 'unitCost', 'markup'].includes(field)) {
-          const qty = parseFloat(updatedItem.quantity) || 0;
-          const cost = parseFloat(updatedItem.unitCost) || 0;
-          const markup = parseFloat(updatedItem.markup) || 0;
-          
-          updatedItem.builderCost = qty * cost;
-          updatedItem.clientCost = updatedItem.builderCost * (1 + markup / 100);
+    setItems(
+      items.map((item) => {
+        if (item.id === id) {
+          const updatedItem = { ...item, [field]: value };
+
+          if (["quantity", "unitCost", "markup"].includes(field)) {
+            const qty = parseFloat(updatedItem.quantity) || 0;
+            const cost = parseFloat(updatedItem.unitCost) || 0;
+            const markup = parseFloat(updatedItem.markup) || 0;
+
+            updatedItem.builderCost = qty * cost;
+            updatedItem.clientCost =
+              updatedItem.builderCost * (1 + markup / 100);
+          }
+
+          return updatedItem;
         }
-        
-        return updatedItem;
-      }
-      return item;
-    }));
+        return item;
+      })
+    );
   };
 
-  const totalBuilderCost = items.reduce((sum, item) => sum + (parseFloat(item.builderCost) || 0), 0);
-  const totalClientCost = items.reduce((sum, item) => sum + (parseFloat(item.clientCost) || 0), 0);
+  const totalBuilderCost = items.reduce(
+    (sum, item) => sum + (parseFloat(item.builderCost) || 0),
+    0
+  );
+  const totalClientCost = items.reduce(
+    (sum, item) => sum + (parseFloat(item.clientCost) || 0),
+    0
+  );
 
   const validateEstimate = () => {
     if (!estimateName.trim()) {
-      throw new Error('Please enter an estimate name');
+      throw new Error("Please enter an estimate name");
     }
 
-    const hasValidItem = items.some(item => item.item.trim() !== '');
+    const hasValidItem = items.some((item) => item.item.trim() !== "");
     if (!hasValidItem) {
-      throw new Error('Please add at least one item with a name');
+      throw new Error("Please add at least one item with a name");
     }
 
     return true;
@@ -130,122 +207,136 @@ const CreateEstimatePage = () => {
 
   const handleSave = async () => {
     try {
-      // Validate
       validateEstimate();
 
       setSaving(true);
       setError(null);
 
-      // 1. Create the estimate
-      const { data: estimate, error: estimateError } = await supabase
-        .from('estimates')
-        .insert({
-          project_id: projectId,
-          profile_id: user.id,
-          name: estimateName.trim(),
-          total_builder_cost: totalBuilderCost,
-          total_client_cost: totalClientCost
-        })
-        .select()
-        .single();
+      if (isEditMode) {
+        // UPDATE existing estimate
+        const { error: estimateError } = await supabase
+          .from("estimates")
+          .update({
+            name: estimateName.trim(),
+            total_builder_cost: totalBuilderCost,
+            total_client_cost: totalClientCost,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", estimateId)
+          .eq("profile_id", user.id);
 
-      if (estimateError) throw estimateError;
+        if (estimateError) throw estimateError;
 
-      // 2. Create estimate items
-      const itemsToInsert = items
-        .filter(item => item.item.trim() !== '') // Only save items with names
-        .map(item => ({
-          estimate_id: estimate.id,
-          item: item.item.trim(),
-          quantity: parseFloat(item.quantity) || 0,
-          unit: item.unit,
-          unit_cost: parseFloat(item.unitCost) || 0,
-          cost_type: item.costType,
-          builder_cost: parseFloat(item.builderCost) || 0,
-          markup: parseFloat(item.markup) || 0,
-          client_cost: parseFloat(item.clientCost) || 0
-        }));
+        // Delete all existing items
+        const { error: deleteError } = await supabase
+          .from("estimate_items")
+          .delete()
+          .eq("estimate_id", estimateId);
 
-      if (itemsToInsert.length > 0) {
-        const { error: itemsError } = await supabase
-          .from('estimate_items')
-          .insert(itemsToInsert);
+        if (deleteError) throw deleteError;
 
-        if (itemsError) throw itemsError;
+        // Insert updated items
+        const itemsToInsert = items
+          .filter((item) => item.item.trim() !== "")
+          .map((item) => ({
+            estimate_id: estimateId,
+            item: item.item.trim(),
+            quantity: parseFloat(item.quantity) || 0,
+            unit: item.unit,
+            unit_cost: parseFloat(item.unitCost) || 0,
+            cost_type: item.costType,
+            builder_cost: parseFloat(item.builderCost) || 0,
+            markup: parseFloat(item.markup) || 0,
+            client_cost: parseFloat(item.clientCost) || 0,
+          }));
+
+        if (itemsToInsert.length > 0) {
+          const { error: itemsError } = await supabase
+            .from("estimate_items")
+            .insert(itemsToInsert);
+
+          if (itemsError) throw itemsError;
+        }
+
+        // Update project total
+        const { error: updateError } = await supabase
+          .from("projects")
+          .update({
+            total_amount: totalClientCost,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", projectId)
+          .eq("profile_id", user.id);
+
+        if (updateError) throw updateError;
+
+        navigate(`/projects/${projectId}`);
+      } else {
+        // CREATE new estimate
+        const { data: estimate, error: estimateError } = await supabase
+          .from("estimates")
+          .insert({
+            project_id: projectId,
+            profile_id: user.id,
+            name: estimateName.trim(),
+            total_builder_cost: totalBuilderCost,
+            total_client_cost: totalClientCost,
+          })
+          .select()
+          .single();
+
+        if (estimateError) throw estimateError;
+
+        const itemsToInsert = items
+          .filter((item) => item.item.trim() !== "")
+          .map((item) => ({
+            estimate_id: estimate.id,
+            item: item.item.trim(),
+            quantity: parseFloat(item.quantity) || 0,
+            unit: item.unit,
+            unit_cost: parseFloat(item.unitCost) || 0,
+            cost_type: item.costType,
+            builder_cost: parseFloat(item.builderCost) || 0,
+            markup: parseFloat(item.markup) || 0,
+            client_cost: parseFloat(item.clientCost) || 0,
+          }));
+
+        if (itemsToInsert.length > 0) {
+          const { error: itemsError } = await supabase
+            .from("estimate_items")
+            .insert(itemsToInsert);
+
+          if (itemsError) throw itemsError;
+        }
+
+        const { error: updateError } = await supabase
+          .from("projects")
+          .update({
+            total_amount: totalClientCost,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", projectId)
+          .eq("profile_id", user.id);
+
+        if (updateError) throw updateError;
+
+        navigate(`/projects/${projectId}`);
       }
-
-      // 3. Update project total_amount
-      const { error: updateError } = await supabase
-        .from('projects')
-        .update({ 
-          total_amount: totalClientCost,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', projectId)
-        .eq('profile_id', user.id);
-
-      if (updateError) throw updateError;
-
-      // Success - navigate back
-      navigate(`/projects/${projectId}?tab=estimates`);
     } catch (err) {
-      console.error('Error saving estimate:', err);
-      setError(err.message || 'Failed to save estimate. Please try again.');
+      console.error("Error saving estimate:", err);
+      setError(err.message || "Failed to save estimate. Please try again.");
       setSaving(false);
     }
   };
 
   const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
       minimumFractionDigits: 2,
-      maximumFractionDigits: 2
+      maximumFractionDigits: 2,
     }).format(amount || 0);
   };
-
-
-
-  const callGrokEstimate = async (data) => {
-  try {
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-    console.log('Calling Edge Function with prompt:', data.prompt);
-
-    const response = await fetch(`${supabaseUrl}/functions/v1/ai-estimate`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${anonKey}`,
-        'apikey': anonKey
-      },
-      body: JSON.stringify({
-        prompt: data.prompt  // Send simple prompt instead of structured data
-      })
-    });
-
-    console.log('Response status:', response.status);
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('Edge Function Error:', errorText);
-      throw new Error(`Edge Function failed: ${response.status} - ${errorText}`);
-    }
-
-    const result = await response.json();
-    console.log('Edge Function result:', result);
-    
-    if (!result.success) {
-      throw new Error(result.error || 'Failed to generate estimate');
-    }
-
-    return result;
-  } catch (err) {
-    console.error('Error calling Edge Function:', err);
-    throw err;
-  }
-};
 
   if (loading) {
     return (
@@ -274,232 +365,237 @@ const CreateEstimatePage = () => {
       )}
 
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <button
-            onClick={handleBack}
-            disabled={saving}
-            className="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-neutral-100 transition-colors border border-neutral-200 disabled:opacity-50"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <input
-              type="text"
-              value={estimateName}
-              onChange={(e) => setEstimateName(e.target.value)}
+      <div className="bg-white border border-neutral-200 rounded-2xl p-6">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4 flex-1">
+            <button
+              onClick={handleBack}
               disabled={saving}
-              className="text-2xl font-bold text-neutral-900 border-2 border-transparent hover:border-neutral-200 focus:border-primary-500 rounded-lg px-3 py-1 focus:outline-none transition-colors disabled:opacity-50"
-              placeholder="Estimate name"
-            />
-            <p className="text-sm text-neutral-600 mt-1">{items.length} items</p>
+              className="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-neutral-100 transition-colors disabled:opacity-50"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div className="flex-1">
+              <label className="block text-sm font-medium text-neutral-600 mb-2">
+                {isEditMode ? "Edit Estimate" : "Estimate Name"}
+              </label>
+              <input
+                type="text"
+                value={estimateName}
+                onChange={(e) => setEstimateName(e.target.value)}
+                disabled={saving}
+                className="text-2xl font-bold text-neutral-900 border-2 border-transparent hover:border-neutral-200 focus:border-primary-500 rounded-lg px-3 py-2 focus:outline-none transition-colors disabled:opacity-50 w-full"
+                placeholder="Estimate name"
+              />
+            </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-3">
-          <button 
-            onClick={handleBack}
-            disabled={saving}
-            className="px-4 py-2 bg-white border-2 border-neutral-200 text-neutral-700 font-semibold rounded-xl hover:border-neutral-300 transition-all disabled:opacity-50"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="px-6 py-2.5 bg-gradient-to-r from-primary-500 to-primary-600 text-white font-semibold rounded-xl shadow-primary hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-          >
-            {saving ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Saving...</span>
-              </>
-            ) : (
-              <span>Save Estimate</span>
-            )}
-          </button>
+          <div className="flex items-center gap-3 ml-4">
+            <button
+              onClick={handleBack}
+              disabled={saving}
+              className="px-5 py-2.5 bg-white border-2 border-neutral-200 text-neutral-700 font-semibold rounded-xl hover:border-neutral-300 transition-all disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleSave}
+              disabled={saving}
+              className="px-6 py-2.5 bg-gradient-to-r from-primary-500 to-primary-600 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <span>{isEditMode ? "Updating..." : "Saving..."}</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-5 h-5" />
+                  <span>{isEditMode ? "Update Estimate" : "Save Estimate"}</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Estimate Table */}
-      <div className="bg-white rounded-2xl border border-neutral-200 overflow-hidden">
-        {/* Table Header */}
-        <div className="grid grid-cols-12 gap-4 p-4 bg-neutral-50 border-b border-neutral-200 text-sm font-semibold text-neutral-600">
-          <div className="col-span-3">Item</div>
-          <div className="col-span-1">Quantity</div>
-          <div className="col-span-1">Unit</div>
-          <div className="col-span-1">Unit cost</div>
-          <div className="col-span-2">Cost type</div>
-          <div className="col-span-1">Builder cost</div>
-          <div className="col-span-1">Markup %</div>
-          <div className="col-span-1">Client cost</div>
-          <div className="col-span-1"></div>
-        </div>
-
-        {/* Table Rows */}
-        <div className="divide-y divide-neutral-200">
-          {items.map((item, index) => (
-            <div key={item.id} className="grid grid-cols-12 gap-4 p-4 hover:bg-neutral-50 transition-colors group">
-              {/* Item Name */}
-              <div className="col-span-3">
-                <input
-                  type="text"
-                  value={item.item}
-                  onChange={(e) => handleUpdateItem(item.id, 'item', e.target.value)}
-                  placeholder="Item name"
-                  disabled={saving}
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg focus:border-primary-500 focus:outline-none transition-colors disabled:opacity-50"
-                />
+      {/* Estimate Items */}
+      <div className="space-y-4">
+        {items.map((item, index) => (
+          <div
+            key={item.id}
+            className="bg-white border border-neutral-200 rounded-2xl p-6 hover:shadow-md transition-shadow"
+          >
+            <div className="flex items-start gap-4">
+              {/* Item Number Badge */}
+              <div className="w-10 h-10 bg-primary-100 text-primary-700 rounded-lg flex items-center justify-center font-bold flex-shrink-0 mt-8">
+                {index + 1}
               </div>
 
-              {/* Quantity */}
-              <div className="col-span-1">
-                <input
-                  type="number"
-                  value={item.quantity}
-                  onChange={(e) => handleUpdateItem(item.id, 'quantity', e.target.value)}
-                  min="0"
-                  step="0.01"
-                  disabled={saving}
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg focus:border-primary-500 focus:outline-none transition-colors text-center disabled:opacity-50"
-                />
-              </div>
+              {/* Form Fields */}
+              <div className="flex-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* Item Name - Full Width */}
+                <div className="lg:col-span-4">
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">
+                    Item Description
+                  </label>
+                  <input
+                    type="text"
+                    value={item.item}
+                    onChange={(e) =>
+                      handleUpdateItem(item.id, "item", e.target.value)
+                    }
+                    placeholder="e.g., Site Preparation and Clearing"
+                    disabled={saving}
+                    className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors disabled:opacity-50"
+                  />
+                </div>
 
-              {/* Unit */}
-              <div className="col-span-1">
-                <select
+                {/* Quantity */}
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">
+                    Quantity
+                  </label>
+                  <input
+                    type="number"
+                    value={item.quantity}
+                    onChange={(e) =>
+                      handleUpdateItem(item.id, "quantity", e.target.value)
+                    }
+                    min="0"
+                    step="0.01"
+                    disabled={saving}
+                    className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors disabled:opacity-50"
+                  />
+                </div>
+
+                {/* Unit */}
+                <UnitDropdown
                   value={item.unit}
-                  onChange={(e) => handleUpdateItem(item.id, 'unit', e.target.value)}
+                  onChange={(value) => handleUpdateItem(item.id, "unit", value)}
                   disabled={saving}
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg focus:border-primary-500 focus:outline-none transition-colors disabled:opacity-50"
-                >
-                  {units.map(unit => (
-                    <option key={unit} value={unit}>{unit}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Unit Cost */}
-              <div className="col-span-1">
-                <input
-                  type="number"
-                  value={item.unitCost}
-                  onChange={(e) => handleUpdateItem(item.id, 'unitCost', e.target.value)}
-                  min="0"
-                  step="0.01"
-                  disabled={saving}
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg focus:border-primary-500 focus:outline-none transition-colors text-center disabled:opacity-50"
                 />
-              </div>
 
-              {/* Cost Type */}
-              <div className="col-span-2">
-                <select
+                {/* Unit Cost */}
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">
+                    Unit Cost ($)
+                  </label>
+                  <input
+                    type="number"
+                    value={item.unitCost}
+                    onChange={(e) =>
+                      handleUpdateItem(item.id, "unitCost", e.target.value)
+                    }
+                    min="0"
+                    step="0.01"
+                    disabled={saving}
+                    className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors disabled:opacity-50"
+                  />
+                </div>
+
+                {/* Cost Type */}
+                <CostTypeDropdown
                   value={item.costType}
-                  onChange={(e) => handleUpdateItem(item.id, 'costType', e.target.value)}
+                  onChange={(value) =>
+                    handleUpdateItem(item.id, "costType", value)
+                  }
                   disabled={saving}
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg focus:border-primary-500 focus:outline-none transition-colors disabled:opacity-50"
-                >
-                  {costTypes.map(type => (
-                    <option key={type} value={type}>{type}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Builder Cost */}
-              <div className="col-span-1">
-                <input
-                  type="text"
-                  value={formatCurrency(item.builderCost)}
-                  readOnly
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-50 text-neutral-600 text-center cursor-not-allowed"
                 />
-              </div>
 
-              {/* Markup */}
-              <div className="col-span-1">
-                <input
-                  type="number"
-                  value={item.markup}
-                  onChange={(e) => handleUpdateItem(item.id, 'markup', e.target.value)}
-                  min="0"
-                  step="1"
-                  disabled={saving}
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg focus:border-primary-500 focus:outline-none transition-colors text-center disabled:opacity-50"
-                />
-              </div>
+                {/* Builder Cost - Read Only */}
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">
+                    Builder Cost
+                  </label>
+                  <div className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl bg-neutral-50 text-neutral-900 font-semibold">
+                    {formatCurrency(item.builderCost)}
+                  </div>
+                </div>
 
-              {/* Client Cost */}
-              <div className="col-span-1">
-                <input
-                  type="text"
-                  value={formatCurrency(item.clientCost)}
-                  readOnly
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-50 text-neutral-600 text-center cursor-not-allowed"
-                />
+                {/* Markup */}
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">
+                    Markup (%)
+                  </label>
+                  <input
+                    type="number"
+                    value={item.markup}
+                    onChange={(e) =>
+                      handleUpdateItem(item.id, "markup", e.target.value)
+                    }
+                    min="0"
+                    step="1"
+                    disabled={saving}
+                    className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors disabled:opacity-50"
+                  />
+                </div>
+
+                {/* Client Cost - Read Only */}
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">
+                    Client Cost
+                  </label>
+                  <div className="w-full px-4 py-3 border-2 border-primary-200 rounded-xl bg-primary-50 text-primary-700 font-bold">
+                    {formatCurrency(item.clientCost)}
+                  </div>
+                </div>
               </div>
 
               {/* Delete Button */}
-              <div className="col-span-1 flex items-center justify-center">
-                <button
-                  onClick={() => handleDeleteItem(item.id)}
-                  disabled={saving || items.length === 1}
-                  className="w-8 h-8 flex items-center justify-center rounded-lg text-neutral-400 hover:bg-red-50 hover:text-red-600 transition-colors opacity-0 group-hover:opacity-100 disabled:opacity-30 disabled:cursor-not-allowed"
-                  title={items.length === 1 ? 'Cannot delete the last item' : 'Delete item'}
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Add Item Button */}
-        <div className="p-4 border-t border-neutral-200">
-          <button
-            onClick={handleAddItem}
-            disabled={saving}
-            className="flex items-center gap-2 px-4 py-2 text-primary-600 hover:bg-primary-50 rounded-lg transition-colors font-medium disabled:opacity-50"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add item</span>
-          </button>
-        </div>
-
-        {/* Totals */}
-        <div className="p-6 bg-neutral-50 border-t border-neutral-200">
-          <div className="flex justify-end gap-12 text-sm">
-            <div className="text-right">
-              <p className="text-neutral-600 mb-2">Total Builder Cost</p>
-              <p className="text-2xl font-bold text-neutral-900">
-                {formatCurrency(totalBuilderCost)}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-neutral-600 mb-2">Total Client Cost</p>
-              <p className="text-2xl font-bold text-primary-600">
-                {formatCurrency(totalClientCost)}
-              </p>
+              <button
+                onClick={() => handleDeleteItem(item.id)}
+                disabled={saving || items.length === 1}
+                className="w-10 h-10 flex items-center justify-center rounded-lg text-red-500 hover:bg-red-50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed flex-shrink-0 mt-8"
+                title={
+                  items.length === 1
+                    ? "Cannot delete the last item"
+                    : "Delete item"
+                }
+              >
+                <Trash2 className="w-5 h-5" />
+              </button>
             </div>
           </div>
-        </div>
+        ))}
+
+        {/* Add Item Button */}
+        <button
+          onClick={handleAddItem}
+          disabled={saving}
+          className="w-full py-4 border-2 border-dashed border-neutral-300 rounded-2xl text-primary-600 hover:bg-primary-50 hover:border-primary-400 transition-all font-medium flex items-center justify-center gap-2 disabled:opacity-50"
+        >
+          <Plus className="w-5 h-5" />
+          <span>Add Another Item</span>
+        </button>
       </div>
 
-      {/* Save Reminder */}
-      <div className="bg-primary-50 border border-primary-200 rounded-xl p-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-2 h-2 bg-primary-600 rounded-full animate-pulse"></div>
-          <p className="text-sm text-primary-900">
-            Remember to save your estimate before leaving this page
-          </p>
+      {/* Totals Summary */}
+      <div className="bg-gradient-to-br from-primary-50 to-white border border-primary-200 rounded-2xl p-8">
+        <div className="flex justify-between items-center">
+          <div>
+            <p className="text-sm text-neutral-600 mb-1">Total Items</p>
+            <p className="text-2xl font-bold text-neutral-900">
+              {items.length}
+            </p>
+          </div>
+
+          <div className="text-right">
+            <p className="text-sm text-neutral-600 mb-1">Total Builder Cost</p>
+            <p className="text-2xl font-bold text-neutral-900">
+              {formatCurrency(totalBuilderCost)}
+            </p>
+          </div>
+
+          <div className="text-right">
+            <p className="text-sm text-primary-700 mb-1 font-medium">
+              Total Client Cost
+            </p>
+            <p className="text-4xl font-bold text-primary-600">
+              {formatCurrency(totalClientCost)}
+            </p>
+          </div>
         </div>
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="text-sm text-primary-600 font-semibold hover:text-primary-700 disabled:opacity-50"
-        >
-          {saving ? 'Saving...' : 'Save now'}
-        </button>
       </div>
     </div>
   );
