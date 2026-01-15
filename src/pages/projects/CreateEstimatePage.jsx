@@ -41,18 +41,23 @@ const CreateEstimatePage = () => {
       clientCost: 0,
     },
   ]);
-  const [loading, setLoading] = useState(isEditMode);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
 
-  // Fetch existing estimate data if in edit mode
+  // Fetch existing estimate data if in edit mode, otherwise verify project
   useEffect(() => {
-    if (isEditMode) {
+    if (!user?.id || !projectId) {
+      setLoading(false);
+      return;
+    }
+
+    if (isEditMode && estimateId) {
       fetchEstimateData();
     } else {
       verifyProject();
     }
-  }, [estimateId, projectId, user]);
+  }, [estimateId, projectId, user?.id, isEditMode]);
 
   const fetchEstimateData = async () => {
     try {
@@ -74,14 +79,17 @@ const CreateEstimatePage = () => {
         throw estimateError;
       }
 
-      setEstimateName(estimateData.name);
+      if (!estimateData) {
+        throw new Error("Estimate not found");
+      }
+
+      setEstimateName(estimateData.name || "Untitled Estimate");
 
       // Fetch estimate items
       const { data: itemsData, error: itemsError } = await supabase
         .from("estimate_items")
         .select("*")
-        .eq("estimate_id", estimateId)
-        .order("created_at", { ascending: true });
+        .eq("estimate_id", estimateId);
 
       if (itemsError) throw itemsError;
 
@@ -99,6 +107,21 @@ const CreateEstimatePage = () => {
           clientCost: item.client_cost || 0,
         }));
         setItems(formattedItems);
+      } else {
+        // If no items, set default empty item
+        setItems([
+          {
+            id: Date.now(),
+            item: "",
+            quantity: 1,
+            unit: "EA",
+            unitCost: 0,
+            costType: "Material",
+            builderCost: 0,
+            markup: 0,
+            clientCost: 0,
+          },
+        ]);
       }
     } catch (err) {
       console.error("Error fetching estimate:", err);
@@ -111,6 +134,7 @@ const CreateEstimatePage = () => {
   const verifyProject = async () => {
     try {
       setLoading(true);
+      setError(null);
 
       const { data, error: fetchError } = await supabase
         .from("projects")
@@ -124,6 +148,10 @@ const CreateEstimatePage = () => {
           throw new Error("Project not found");
         }
         throw fetchError;
+      }
+
+      if (!data) {
+        throw new Error("Project not found");
       }
     } catch (err) {
       console.error("Error verifying project:", err);
@@ -343,6 +371,23 @@ const CreateEstimatePage = () => {
       <div className="space-y-6">
         <div className="flex items-center justify-center h-64">
           <Loader2 className="w-8 h-8 text-primary-600 animate-spin" />
+        </div>
+      </div>
+    );
+  }
+
+  if (error && !estimateName) {
+    return (
+      <div className="space-y-6">
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
+          <p className="text-sm text-red-700 flex-1">{error}</p>
+          <button
+            onClick={handleBack}
+            className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+          >
+            Back to Project
+          </button>
         </div>
       </div>
     );

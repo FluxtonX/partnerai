@@ -39,8 +39,10 @@ const ProjectDetailsPage = () => {
   const [activeEstimateMenu, setActiveEstimateMenu] = useState(null);
 
   useEffect(() => {
-    fetchProjectDetails();
-  }, [projectId]);
+    if (user?.id && projectId) {
+      fetchProjectDetails();
+    }
+  }, [projectId, user?.id]);
 
   const fetchProjectDetails = async () => {
     try {
@@ -62,6 +64,10 @@ const ProjectDetailsPage = () => {
         throw projectError;
       }
       
+      if (!projectData) {
+        throw new Error('Project not found');
+      }
+
       setProject(projectData);
       setEditedName(projectData.name);
 
@@ -78,6 +84,7 @@ const ProjectDetailsPage = () => {
     } catch (err) {
       console.error('Error fetching project:', err);
       setError(err.message || 'Failed to load project details');
+      setProject(null);
     } finally {
       setLoading(false);
     }
@@ -114,7 +121,6 @@ const ProjectDetailsPage = () => {
     openChat(projectId);
     // Navigate to edit estimate page
     navigate(`/projects/${projectId}/estimates/${estimateId}/edit`);
-    console.log('Editing estimate:', estimateId);
     setActiveEstimateMenu(null);
   };
 
@@ -177,12 +183,35 @@ const ProjectDetailsPage = () => {
     );
   }
 
+  if (error && !project) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+          <p className="text-lg text-neutral-700 mb-4">{error}</p>
+          <button
+            onClick={() => navigate('/projects')}
+            className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
+          >
+            Back to Projects
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!project) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <p className="text-lg text-neutral-700">Project not found</p>
+          <p className="text-lg text-neutral-700 mb-4">Project not found</p>
+          <button
+            onClick={() => navigate('/projects')}
+            className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
+          >
+            Back to Projects
+          </button>
         </div>
       </div>
     );
@@ -258,7 +287,7 @@ const ProjectDetailsPage = () => {
       </div>
 
       {/* Error Message */}
-      {error && (
+      {error && project && (
         <div className="px-4 sm:px-6 lg:px-8 pt-4">
           <div className="max-w-5xl mx-auto bg-red-50 border border-red-200 rounded-xl p-4 flex items-center gap-3">
             <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />

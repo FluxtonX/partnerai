@@ -22,6 +22,7 @@ import InvoiceDetailsPage from "./pages/invoices/InvoiceDetailsPage";
 import ProjectDetailsPage from "./pages/projects/ProjectDetailsPage";
 import ClientDetailsPage from "./pages/clients/ClientDetailsPage";
 import CreateEstimatePage from "./pages/projects/CreateEstimatePage";
+import EstimateDetailsPage from "./pages/projects/EstimateDetailsPage";
 
 // Layout - Import at top level
 import Layout from "./components/layout/Layout";
@@ -92,6 +93,7 @@ export default function App() {
             }
           />
 
+          {/* Estimate Routes */}
           <Route
             path="/projects/:id/estimates/create"
             element={
@@ -100,7 +102,26 @@ export default function App() {
               </ProtectedLayout>
             }
           />
+          
+          <Route
+            path="/projects/:id/estimates/:estimateId/edit"
+            element={
+              <ProtectedLayout>
+                <CreateEstimatePage />
+              </ProtectedLayout>
+            }
+          />
 
+          <Route
+            path="/projects/:id/estimates/:estimateId"
+            element={
+              <ProtectedLayout>
+                <EstimateDetailsPage />
+              </ProtectedLayout>
+            }
+          />
+
+          {/* Client Routes */}
           <Route
             path="/clients"
             element={
@@ -121,6 +142,15 @@ export default function App() {
 
           {/* Invoice Routes */}
           <Route
+            path="/invoices"
+            element={
+              <ProtectedLayout>
+                <InvoicesPage />
+              </ProtectedLayout>
+            }
+          />
+
+          <Route
             path="/invoices/create"
             element={
               <ProtectedLayout>
@@ -138,15 +168,7 @@ export default function App() {
             }
           />
 
-          <Route
-            path="/invoices"
-            element={
-              <ProtectedLayout>
-                <InvoicesPage />
-              </ProtectedLayout>
-            }
-          />
-
+          {/* Settings Route */}
           <Route
             path="/settings"
             element={

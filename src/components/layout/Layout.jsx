@@ -16,7 +16,7 @@ import {
 import { supabase } from "../../utils/supabase";
 import { useAuthProfile } from "../../hooks/useAuth";
 import { useNavigate, useLocation } from "../../utils/router";
-
+import { useEffect } from "react";
 const Layout = ({ children }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [notifications] = useState(3);
@@ -40,12 +40,13 @@ const Layout = ({ children }) => {
     return pathMap[currentPath] || "Dashboard";
   }, [currentPath]);
 
-  if (loading) return null;
+  const isAuthReady = !loading;
 
-  if (!user) {
-    window.location.replace("/login");
-    return null;
-  }
+  useEffect(() => {
+    if (!loading && !user) {
+      navigate("/login", { replace: true });
+    }
+  }, [loading, user, navigate]);
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -118,12 +119,20 @@ const Layout = ({ children }) => {
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                 className="lg:hidden w-10 h-10 flex items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 transition-colors"
               >
-                {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+                {isMobileMenuOpen ? (
+                  <X className="w-5 h-5" />
+                ) : (
+                  <Menu className="w-5 h-5" />
+                )}
               </button>
               <div>
-                <h1 className="text-xl font-bold text-neutral-900">{pageTitle}</h1>
+                <h1 className="text-xl font-bold text-neutral-900">
+                  {pageTitle}
+                </h1>
                 {user?.businessName && (
-                  <p className="text-xs text-neutral-500 hidden sm:block">{user.businessName}</p>
+                  <p className="text-xs text-neutral-500 hidden sm:block">
+                    {user.businessName}
+                  </p>
                 )}
               </div>
             </div>
@@ -154,10 +163,16 @@ const Layout = ({ children }) => {
 
         {/* Page Content */}
         <main className="flex-1 overflow-auto">
-          <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-8">{children}</div>
+          <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+            {!isAuthReady ? (
+              <div className="h-[60vh] flex items-center justify-center">
+                <span className="text-neutral-500">Loading...</span>
+              </div>
+            ) : (
+              children
+            )}
+          </div>
         </main>
-
-    
       </div>
     </div>
   );
