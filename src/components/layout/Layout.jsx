@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Sidebar from "./Sidebar";
 import AIChatPanel from "../AIChatPanel";
 import { useChat } from "../../contexts/ChatContext";
@@ -7,25 +7,21 @@ import {
   Bell,
   Menu,
   X,
-  LayoutDashboard,
-  Sparkles,
-  FolderOpen,
-  Users,
-  Rss,
 } from "lucide-react";
 import { supabase } from "../../utils/supabase";
 import { useAuthProfile } from "../../hooks/useAuth";
 import { useNavigate, useLocation } from "../../utils/router";
-import { useEffect } from "react";
+
 const Layout = ({ children }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [notifications] = useState(3);
+  
   const { user, profile, loading } = useAuthProfile();
   const { pathname: currentPath } = useLocation();
   const navigate = useNavigate();
 
   // Use chat context
-  const { isChatOpen, openChat, closeChat } = useChat();
+  const { isChatOpen, currentProjectId, openChat, closeChat } = useChat();
 
   const pageTitle = useMemo(() => {
     const pathMap = {
@@ -58,14 +54,6 @@ const Layout = ({ children }) => {
     navigate(path);
   };
 
-  const mobileNavItems = [
-    { path: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
-    { path: "/projects", icon: FolderOpen, label: "Projects" },
-    { path: "/ask-ai", icon: Sparkles, label: "AI" },
-    { path: "/clients", icon: Users, label: "Clients" },
-    { path: "/feed", icon: Rss, label: "Feed" },
-  ];
-
   return (
     <div className="min-h-screen bg-neutral-50 flex">
       {/* Desktop Sidebar */}
@@ -78,15 +66,18 @@ const Layout = ({ children }) => {
           }}
           onNavigate={handleNavigate}
           onLogout={handleLogout}
-          onOpenChat={openChat} // Use context
+          onOpenChat={openChat}
           isCollapsed={isChatOpen}
         />
       </div>
 
-      {/* AI Chat Panel */}
-      {isChatOpen && (
+      {/* AI Chat Panel - Shows when open */}
+      {isChatOpen && currentProjectId && (
         <div className="hidden lg:block">
-          <AIChatPanel user={user} onClose={closeChat} />
+          <AIChatPanel 
+            user={user} 
+            projectId={currentProjectId}
+          />
         </div>
       )}
 
@@ -103,7 +94,7 @@ const Layout = ({ children }) => {
               user={user}
               onNavigate={handleNavigate}
               onLogout={handleLogout}
-              onOpenChat={openChat} // Use context
+              onOpenChat={openChat}
             />
           </div>
         </>

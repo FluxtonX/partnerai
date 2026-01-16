@@ -15,6 +15,7 @@ const UnitDropdown = ({ value, onChange, disabled }) => {
     { value: 'LB', label: 'LB', description: 'Pound' },
     { value: 'GAL', label: 'GAL', description: 'Gallon' },
     { value: 'HR', label: 'HR', description: 'Hour' },
+    { value: 'KG', label: 'KG', description: 'Kilogram' },
     { value: 'DAY', label: 'DAY', description: 'Day' }
   ];
 

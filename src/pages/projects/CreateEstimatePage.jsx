@@ -12,13 +12,16 @@ import { useNavigate, useParams } from "../../utils/router";
 import { supabase } from "../../utils/supabase";
 import { useAuth } from "../../contexts/AuthContext";
 import CostTypeDropdown from "../../components/estimate/CostTypeDropdown";
+import { useChat } from "../../contexts/ChatContext";
 import UnitDropdown from "../../components/estimate/UnitDropdown";
 
 const CreateEstimatePage = () => {
   const navigate = useNavigate();
   const { id: projectId, estimateId } = useParams();
   const { user } = useAuth();
-
+ 
+  const { openChat, setOnEstimateGenerated } = useChat();
+  
   // Determine if we're in edit mode
   const isEditMode = !!estimateId;
 
@@ -44,6 +47,75 @@ const CreateEstimatePage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+  console.log("CURRENT ITEMS STATE:", items);
+}, [items]);
+
+
+  // Handler for AI-generated estimates
+ const handleAIEstimateGenerated = (aiItems) => {
+  console.log("RAW AI DATA RECEIVED:", aiItems);
+
+  if (!Array.isArray(aiItems)) {
+    aiItems = aiItems?.items || aiItems?.estimateItems || [];
+  }
+
+  if (!Array.isArray(aiItems) || aiItems.length === 0) {
+    setError("AI did not return valid items. Try again.");
+    return;
+  }
+
+  const formattedItems = aiItems.map((item, index) => {
+    const quantity = Number(item.quantity || item.qty || 0);
+    const unitCost = Number(item.unitCost || item.rate || 0);
+    const markup = Number(item.markup || 0);
+
+    const builderCost = quantity * unitCost;
+    const clientCost = builderCost * (1 + markup / 100);
+
+    return {
+      id: Date.now() + index,
+
+      item: item.item || item.description || "",
+
+      quantity,
+      unit: item.unit || "EA",
+
+      unitCost,
+
+      costType: item.costType || item.type || "Material",
+
+      builderCost,
+      markup,
+      clientCost,
+    };
+  });
+
+  setItems(formattedItems);
+  setError(null);
+
+  console.log("POPULATED FORM ITEMS:", formattedItems);
+};
+
+
+  // Setup chat when component mounts (only for new estimates)
+useEffect(() => {
+  if (projectId && !isEditMode) {
+    console.log("Setting up AI chat for project:", projectId);
+
+    // PASS DIRECT FUNCTION – NOT WRAPPED
+    setOnEstimateGenerated(handleAIEstimateGenerated);
+
+    openChat(projectId);
+  }
+
+  // cleanup
+  return () => {
+    setOnEstimateGenerated(null);
+  };
+}, [projectId, isEditMode]);
+
 
   // Fetch existing estimate data if in edit mode, otherwise verify project
   useEffect(() => {
@@ -456,7 +528,9 @@ const CreateEstimatePage = () => {
               ) : (
                 <>
                   <Save className="w-5 h-5" />
-                  <span>{isEditMode ? "Update Estimate" : "Save Estimate"}</span>
+                  <span>
+                    {isEditMode ? "Update Estimate" : "Save Estimate"}
+                  </span>
                 </>
               )}
             </button>
@@ -505,7 +579,7 @@ const CreateEstimatePage = () => {
                     type="number"
                     value={item.quantity}
                     onChange={(e) =>
-                      handleUpdateItem(item.id, "quantity", e.target.value)
+                      handleUpdateItem(item.id, "quantity",Number(e.target.value))
                     }
                     min="0"
                     step="0.01"

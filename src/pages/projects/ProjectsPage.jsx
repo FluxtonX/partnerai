@@ -17,13 +17,11 @@ import {
 import { useNavigate } from "../../utils/router";
 import { supabase } from "../../utils/supabase";
 import { useAuth } from "../../contexts/AuthContext";
-import { useChat } from "../../contexts/ChatContext";
 import CreateProjectModal from "../../components/modals/CreateProjectModal";
 
 const ProjectsPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { openChat } = useChat();
 
   const [projects, setProjects] = useState([]);
   const [activeTab, setActiveTab] = useState("all");
@@ -65,10 +63,8 @@ const ProjectsPage = () => {
   };
 
   const handleProjectCreated = (project) => {
-    // Open chat panel automatically
-    openChat(project.id);
     setShowCreateModal(false);
-    // Navigate to create estimate page for the new project
+    // Navigate to create estimate page - chat will open automatically there
     navigate(`/projects/${project.id}/estimates/create?projectName=${encodeURIComponent(project.name)}`);
   };
 
