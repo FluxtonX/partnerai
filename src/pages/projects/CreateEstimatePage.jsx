@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   ArrowLeft,
   Plus,
@@ -54,17 +54,64 @@ const CreateEstimatePage = () => {
 
 
   // Handler for AI-generated estimates
- const handleAIEstimateGenerated = (aiItems) => {
-  console.log("RAW AI DATA RECEIVED:", aiItems);
+// Handler for AI-generated estimates - wrapped in useCallback
+// const handleAIEstimateGenerated = useCallback((aiItems) => {
+//   console.log("RAW AI DATA RECEIVED:", aiItems);
+
+//   if (!Array.isArray(aiItems)) {
+//     aiItems = aiItems?.items || aiItems?.estimateItems || [];
+//   }
+
+//   if (!Array.isArray(aiItems) || aiItems.length === 0) {
+//     setError("AI did not return valid items. Try again.");
+//     return;
+//   }
+
+//   const formattedItems = aiItems.map((item, index) => {
+//     const quantity = Number(item.quantity || item.qty || 0);
+//     const unitCost = Number(item.unitCost || item.rate || 0);
+//     const markup = Number(item.markup || 0);
+
+//     const builderCost = quantity * unitCost;
+//     const clientCost = builderCost * (1 + markup / 100);
+
+//     return {
+//       id: Date.now() + index,
+//       item: item.item || item.description || "",
+//       quantity,
+//       unit: item.unit || "EA",
+//       unitCost,
+//       costType: item.costType || item.type || "Material",
+//       builderCost,
+//       markup,
+//       clientCost,
+//     };
+//   });
+
+//   setItems(formattedItems);
+//   setError(null);
+
+//   console.log("POPULATED FORM ITEMS:", formattedItems);
+// }, []); 
+
+// Handler for AI-generated estimates - wrapped in useCallback
+const handleAIEstimateGenerated = useCallback((aiItems) => {
+  console.log("🔵 CALLBACK TRIGGERED - handleAIEstimateGenerated called");
+  console.log("🔵 RAW AI DATA RECEIVED:", aiItems);
+  console.log("🔵 Current items state before update:", items);
 
   if (!Array.isArray(aiItems)) {
+    console.log("🟡 Converting aiItems to array from:", aiItems);
     aiItems = aiItems?.items || aiItems?.estimateItems || [];
   }
 
   if (!Array.isArray(aiItems) || aiItems.length === 0) {
+    console.log("🔴 ERROR: Invalid items array:", aiItems);
     setError("AI did not return valid items. Try again.");
     return;
   }
+
+  console.log("🟢 Processing", aiItems.length, "items");
 
   const formattedItems = aiItems.map((item, index) => {
     const quantity = Number(item.quantity || item.qty || 0);
@@ -74,50 +121,50 @@ const CreateEstimatePage = () => {
     const builderCost = quantity * unitCost;
     const clientCost = builderCost * (1 + markup / 100);
 
-    return {
+    const formatted = {
       id: Date.now() + index,
-
       item: item.item || item.description || "",
-
       quantity,
       unit: item.unit || "EA",
-
       unitCost,
-
       costType: item.costType || item.type || "Material",
-
       builderCost,
       markup,
       clientCost,
     };
+    
+    console.log("🟢 Formatted item", index + 1, ":", formatted);
+    return formatted;
   });
 
+  console.log("🟢 About to call setItems with:", formattedItems);
   setItems(formattedItems);
   setError(null);
 
-  console.log("POPULATED FORM ITEMS:", formattedItems);
-};
-
-
-  // Setup chat when component mounts (only for new estimates)
+  console.log("✅ ITEMS STATE UPDATED - Form should populate now");
+}, []); // Empty dependencies since it only uses setItems and setError which are stable
+  
+// Setup chat when component mounts (only for new estimates)
+// Setup chat when component mounts (only for new estimates)
 useEffect(() => {
+  console.log("🔷 Setup useEffect triggered");
+  console.log("🔷 projectId:", projectId, "isEditMode:", isEditMode);
+  
   if (projectId && !isEditMode) {
-    console.log("Setting up AI chat for project:", projectId);
-
-    // PASS DIRECT FUNCTION – NOT WRAPPED
+    console.log("🔷 Registering handleAIEstimateGenerated callback");
+    console.log("🔷 Callback function:", handleAIEstimateGenerated);
+    
     setOnEstimateGenerated(handleAIEstimateGenerated);
-
     openChat(projectId);
+    
+    console.log("✅ Callback registered and chat opened");
   }
 
-  // cleanup
   return () => {
+    console.log("🔷 Cleanup: Unregistering callback");
     setOnEstimateGenerated(null);
   };
-}, [projectId, isEditMode]);
-
-
-  // Fetch existing estimate data if in edit mode, otherwise verify project
+}, [projectId, isEditMode, handleAIEstimateGenerated, setOnEstimateGenerated, openChat]);
   useEffect(() => {
     if (!user?.id || !projectId) {
       setLoading(false);
@@ -130,6 +177,9 @@ useEffect(() => {
       verifyProject();
     }
   }, [estimateId, projectId, user?.id, isEditMode]);
+
+
+
 
   const fetchEstimateData = async () => {
     try {
@@ -437,6 +487,15 @@ useEffect(() => {
       maximumFractionDigits: 2,
     }).format(amount || 0);
   };
+
+  // Add this after your existing useEffect for logging items (keep that one too)
+useEffect(() => {
+  console.log("📋 ITEMS STATE CHANGED:", items);
+  console.log("📋 Number of items:", items.length);
+  console.log("📋 Items detail:", JSON.stringify(items, null, 2));
+}, [items]);
+
+
 
   if (loading) {
     return (

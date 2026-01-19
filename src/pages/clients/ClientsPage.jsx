@@ -1,1123 +1,523 @@
-// import React, { useState } from "react";
-// import { useEffect } from "react";
-// import {
-//   Search,
-//   Download,
-//   Plus,
-//   Phone,
-//   MapPin,
-//   Mail,
-//   MoreVertical,
-//   X,
-//   ChevronRight,
-// } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import {
+  Plus,
+  Search,
+  MoreVertical,
+  Loader2,
+  AlertCircle,
+  X,
+  Eye,
+  Edit2,
+  Trash2,
+  Archive,
+  Phone,
+  Mail,
+  MapPin,
+  Briefcase,
+  DollarSign,
+  FileText,
+} from "lucide-react";
 import { useNavigate } from "../../utils/router";
 import { supabase } from "../../utils/supabase";
 import { useAuth } from "../../contexts/AuthContext";
 
-// const ClientsPage = ({ onClientClick }) => {
-//   const [showNewClientModal, setShowNewClientModal] = useState(false);
-//   const [searchQuery, setSearchQuery] = useState("");
-//   const [clients, setClients] = useState([]);
-//   const [loading, setLoading] = useState(true);
-
-//   const [formData, setFormData] = useState({
-//     name: "",
-//     email: "",
-//     phone: "",
-//     address: "",
-//     referralSource: "",
-//     createProject: false,
-//   });
-  
-//   const navigate = useNavigate();
-//   const { user } = useAuth();
-
-//   useEffect(() => {
-//     const fetchClients = async () => {
-//       if (!user) return;
-//       setLoading(true);
-//       const { data, error } = await supabase
-//         .from("clients")
-//         .select("*")
-//         .eq("profile_id", user.id)
-//         .order("created_at", { ascending: false });
-
-//       if (error) {
-//         console.error("Error fetching clients:", error);
-//         setLoading(false);
-//         return;
-//       }
-
-//       setClients(
-//         data.map((client) => ({
-//           ...client,
-//           initials: client.name
-//             .split(" ")
-//             .map((w) => w.charAt(0))
-//             .join("")
-//             .toUpperCase()
-//             .slice(0, 2),
-//         }))
-//       );
-//       setLoading(false);
-//     };
-
-//     fetchClients();
-//   }, [user]);
-
-//   const referralSources = [
-//     "Google Search",
-//     "Social Media",
-//     "Referral",
-//     "Website",
-//     "Walk-in",
-//     "Advertisement",
-//     "Other",
-//   ];
-
-//   const handleInputChange = (e) => {
-//     const { name, value, type, checked } = e.target;
-//     setFormData((prev) => ({
-//       ...prev,
-//       [name]: type === "checkbox" ? checked : value,
-//     }));
-//   };
-
-//   const handleCreateClient = async () => {
-//     if (!formData.name.trim()) return;
-
-//     const initials = formData.name
-//       .split(" ")
-//       .map((word) => word.charAt(0))
-//       .join("")
-//       .toUpperCase()
-//       .slice(0, 2);
-
-//     const newClient = {
-//       profile_id: user.id,
-//       name: formData.name,
-//       email: formData.email,
-//       phone: formData.phone,
-//       address: formData.address,
-//       referral_source: formData.referralSource,
-//       create_project: formData.createProject,
-//     };
-
-//     // Insert into Supabase and return the inserted row
-//     const { data, error } = await supabase
-//       .from("clients")
-//       .insert([newClient])
-//       .select()
-//       .single();
-
-//     if (error) {
-//       console.error("Error creating client:", error);
-//       return;
-//     }
-
-//     // Add to frontend state with initials
-//     setClients((prev) => [
-//       { ...data, initials: initials || "NC" },
-//       ...prev,
-//     ]);
-
-//     // Reset form
-//     setFormData({
-//       name: "",
-//       email: "",
-//       phone: "",
-//       address: "",
-//       referralSource: "",
-//       createProject: false,
-//     });
-
-//     setShowNewClientModal(false);
-//   };
-
-//   const filteredClients = clients.filter(
-//     (client) =>
-//       client.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-//       (client.phone && client.phone.includes(searchQuery)) ||
-//       (client.address && client.address.toLowerCase().includes(searchQuery.toLowerCase()))
-//   );
-
-//   const getRandomColor = (index) => {
-//     const colors = [
-//       "from-primary-400 to-primary-600",
-//       "from-secondary-400 to-secondary-600",
-//       "from-accent-purple to-accent-blue",
-//       "from-accent-orange to-accent-yellow",
-//       "from-primary-500 to-secondary-500",
-//     ];
-//     return colors[index % colors.length];
-//   };
-
-//   return (
-//     <div className="space-y-6 pb-20 lg:pb-6">
-//       {/* Header */}
-//       <div className="flex items-center justify-between gap-4">
-//         <h1 className="text-3xl font-bold text-neutral-900">Clients</h1>
-//         <div className="flex items-center gap-3">
-//           <button className="w-10 h-10 flex items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 transition-colors border border-neutral-200">
-//             <Search className="w-5 h-5" />
-//           </button>
-//           <button className="w-10 h-10 flex items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 transition-colors border border-neutral-200">
-//             <Download className="w-5 h-5" />
-//           </button>
-//           <button
-//             onClick={() => setShowNewClientModal(true)}
-//             className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-primary-500 to-primary-600 text-white font-semibold rounded-xl shadow-primary hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
-//           >
-//             <Plus className="w-5 h-5" />
-//             <span className="hidden sm:inline">New</span>
-//           </button>
-//         </div>
-//       </div>
-
-//       {/* Search Bar */}
-//       <div className="relative">
-//         <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
-//         <input
-//           type="text"
-//           placeholder="Search clients..."
-//           value={searchQuery}
-//           onChange={(e) => setSearchQuery(e.target.value)}
-//           className="w-full pl-12 pr-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors"
-//         />
-//       </div>
-
-//       {/* Clients List */}
-//       <div className="bg-white rounded-2xl border border-neutral-200 overflow-hidden">
-//         {loading ? (
-//           <div className="p-12 text-center">
-//             <p className="text-neutral-600">Loading clients...</p>
-//           </div>
-//         ) : (
-//           <div className="divide-y divide-neutral-200">
-//             {filteredClients.map((client, index) => (
-//               <div
-//                 key={client.id}
-//                 onClick={() => navigate(`/clients/${client.id}`)}
-//                 className="p-6 hover:bg-neutral-50 transition-colors cursor-pointer group"
-//               >
-//                 <div className="flex items-center gap-4">
-//                   {/* Avatar */}
-//                   <div
-//                     className={`w-12 h-12 bg-gradient-to-br ${getRandomColor(
-//                       index
-//                     )} rounded-full flex items-center justify-center text-white font-bold shadow-soft flex-shrink-0`}
-//                   >
-//                     {client.initials}
-//                   </div>
-
-//                   {/* Client Info */}
-//                   <div className="flex-1 min-w-0">
-//                     <h3 className="font-semibold text-neutral-900 mb-2 group-hover:text-primary-600 transition-colors">
-//                       {client.name}
-//                     </h3>
-//                     <div className="flex flex-wrap items-center gap-4 text-sm text-neutral-600">
-//                       {client.phone && (
-//                         <div className="flex items-center gap-2">
-//                           <Phone className="w-4 h-4" />
-//                           <span>{client.phone}</span>
-//                         </div>
-//                       )}
-//                       {client.address && (
-//                         <div className="flex items-center gap-2">
-//                           <MapPin className="w-4 h-4" />
-//                           <span className="truncate max-w-xs">
-//                             {client.address}
-//                           </span>
-//                         </div>
-//                       )}
-//                     </div>
-//                   </div>
-
-//                   {/* Actions */}
-//                   <button className="w-8 h-8 flex items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 transition-colors opacity-0 group-hover:opacity-100">
-//                     <MoreVertical className="w-4 h-4" />
-//                   </button>
-//                 </div>
-//               </div>
-//             ))}
-//           </div>
-//         )}
-
-//         {!loading && filteredClients.length === 0 && (
-//           <div className="p-12 text-center">
-//             <div className="w-16 h-16 bg-neutral-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
-//               <Search className="w-8 h-8 text-neutral-400" />
-//             </div>
-//             <p className="text-neutral-600 font-medium">No clients found</p>
-//             <p className="text-sm text-neutral-500 mt-1">
-//               Try adjusting your search
-//             </p>
-//           </div>
-//         )}
-//       </div>
-
-//       {/* New Client Modal */}
-//       {showNewClientModal && (
-//         <>
-//           {/* Backdrop */}
-//           <div
-//             className="fixed inset-0 bg-neutral-900/50 backdrop-blur-sm z-50 animate-fade-in"
-//             onClick={() => setShowNewClientModal(false)}
-//           />
-
-//           {/* Modal */}
-//           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
-//             <div
-//               className="bg-white rounded-2xl shadow-2xl w-full max-w-md pointer-events-auto animate-scale-in"
-//               onClick={(e) => e.stopPropagation()}
-//             >
-//               {/* Modal Header */}
-//               <div className="flex items-center justify-between p-6 border-b border-neutral-200">
-//                 <h2 className="text-2xl font-bold text-neutral-900">
-//                   New Client
-//                 </h2>
-//                 <button
-//                   onClick={() => setShowNewClientModal(false)}
-//                   className="w-8 h-8 flex items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 transition-colors"
-//                 >
-//                   <X className="w-5 h-5" />
-//                 </button>
-//               </div>
-
-//               {/* Modal Body */}
-//               <div className="p-6 space-y-4">
-//                 {/* Name Input */}
-//                 <div>
-//                   <input
-//                     type="text"
-//                     name="name"
-//                     placeholder="Name"
-//                     value={formData.name}
-//                     onChange={handleInputChange}
-//                     className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors"
-//                   />
-//                 </div>
-
-//                 {/* Email Input */}
-//                 <div>
-//                   <input
-//                     type="email"
-//                     name="email"
-//                     placeholder="Email"
-//                     value={formData.email}
-//                     onChange={handleInputChange}
-//                     className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors"
-//                   />
-//                 </div>
-
-//                 {/* Phone Input */}
-//                 <div>
-//                   <input
-//                     type="tel"
-//                     name="phone"
-//                     placeholder="Phone number"
-//                     value={formData.phone}
-//                     onChange={handleInputChange}
-//                     className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors"
-//                   />
-//                 </div>
-
-//                 {/* Address Input */}
-//                 <div>
-//                   <input
-//                     type="text"
-//                     name="address"
-//                     placeholder="Add address"
-//                     value={formData.address}
-//                     onChange={handleInputChange}
-//                     className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors"
-//                   />
-//                 </div>
-
-//                 {/* Referral Source Dropdown */}
-//                 <div>
-//                   <select
-//                     name="referralSource"
-//                     value={formData.referralSource}
-//                     onChange={handleInputChange}
-//                     className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors appearance-none bg-white text-neutral-400"
-//                     style={{
-//                       backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
-//                       backgroundRepeat: "no-repeat",
-//                       backgroundPosition: "right 1rem center",
-//                       backgroundSize: "1.25rem",
-//                     }}
-//                   >
-//                     <option value="">Referral source</option>
-//                     {referralSources.map((source) => (
-//                       <option
-//                         key={source}
-//                         value={source}
-//                         className="text-neutral-900"
-//                       >
-//                         {source}
-//                       </option>
-//                     ))}
-//                   </select>
-//                 </div>
-
-//                 {/* Create Project Toggle */}
-//                 <div className="flex items-center gap-3 py-2">
-//                   <label className="relative inline-flex items-center cursor-pointer">
-//                     <input
-//                       type="checkbox"
-//                       name="createProject"
-//                       checked={formData.createProject}
-//                       onChange={handleInputChange}
-//                       className="sr-only peer"
-//                     />
-//                     <div className="w-11 h-6 bg-neutral-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gradient-to-r peer-checked:from-primary-500 peer-checked:to-primary-600"></div>
-//                   </label>
-//                   <span className="text-neutral-900 font-medium">
-//                     Also create new project
-//                   </span>
-//                 </div>
-
-//                 {/* Submit Button */}
-//                 <button
-//                   onClick={handleCreateClient}
-//                   className="w-full py-3 bg-gradient-to-r from-primary-500 to-primary-600 text-white font-semibold rounded-xl shadow-primary hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 mt-6"
-//                 >
-//                   Create client
-//                 </button>
-//               </div>
-//             </div>
-//           </div>
-//         </>
-//       )}
-//     </div>
-//   );
-// };
-
-// export default ClientsPage;
-
-
-import React, { useState, useEffect } from "react";
-import {
-  Search,
-  Download,
-  Plus,
-  Phone,
-  MapPin,
-  Mail,
-  MoreVertical,
-  X,
-  Edit2,
-  Trash2,
-  Eye,
-  Users,
-  TrendingUp,
-  Sparkles,
-  AlertCircle,
-  Loader2,
-} from "lucide-react";
-
 const ClientsPage = () => {
-  const [showNewClientModal, setShowNewClientModal] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [clients, setClients] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [activeMenu, setActiveMenu] = useState(null);
-  const [deleteConfirm, setDeleteConfirm] = useState(null);
-  const [error, setError] = useState(null);
-  const [editingClient, setEditingClient] = useState(null);
-
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    address: "",
-    referralSource: "",
-    createProject: false,
-  });
   const navigate = useNavigate();
-const { user } = useAuth();
+  const { user } = useAuth();
 
-  // Mock data for demonstration
-useEffect(() => {
+  const [clients, setClients] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [activeMenu, setActiveMenu] = useState(null);
+  const [showAddModal, setShowAddModal] = useState(false);
+
+  /* -------------------------------- Fetch -------------------------------- */
+
+  useEffect(() => {
+    if (user?.id) fetchClients();
+    else setLoading(false);
+  }, [user?.id]);
+
   const fetchClients = async () => {
-    if (!user) return;
-
     try {
       setLoading(true);
+      setError(null);
 
-      const { data, error } = await supabase
+      const { data, error: fetchError } = await supabase
         .from("clients")
-        .select("*")
+        .select(`
+          *,
+          projects (
+            id,
+            total_amount,
+            status
+          )
+        `)
         .eq("profile_id", user.id)
         .order("created_at", { ascending: false });
 
-      if (error) throw error;
+      if (fetchError) throw fetchError;
 
-      setClients(
-        data.map((client) => ({
-          ...client,
-          initials: client.name
-            .split(" ")
-            .map((w) => w[0])
-            .join("")
-            .toUpperCase()
-            .slice(0, 2),
-        }))
-      );
+      // Calculate project stats for each client
+      const clientsWithStats = data?.map(client => ({
+        ...client,
+        projectCount: client.projects?.length || 0,
+        totalValue: client.projects?.reduce((sum, p) => sum + (p.total_amount || 0), 0) || 0,
+        activeProjects: client.projects?.filter(p => 
+          ["lead", "bidding", "approved", "in-progress"].includes(p.status?.toLowerCase())
+        ).length || 0,
+      })) || [];
+
+      setClients(clientsWithStats);
     } catch (err) {
-      console.error(err);
+      console.error("Error fetching clients:", err);
       setError("Failed to load clients");
     } finally {
       setLoading(false);
     }
   };
 
-  fetchClients();
-}, [user]);
+  /* -------------------------------- Actions -------------------------------- */
 
+  const handleDelete = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this client? This will not delete their projects.")) {
+      return;
+    }
 
-  const referralSources = [
-    "Google Search",
-    "Social Media",
-    "Referral",
-    "Website",
-    "Walk-in",
-    "Advertisement",
-    "Other",
-  ];
-
-  const handleInputChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === "checkbox" ? checked : value,
-    }));
+    try {
+      const { error } = await supabase.from("clients").delete().eq("id", id);
+      if (error) throw error;
+      
+      setActiveMenu(null);
+      fetchClients();
+    } catch (err) {
+      console.error("Error deleting client:", err);
+      alert("Failed to delete client");
+    }
   };
 
-const handleCreateClient = async () => {
-  if (!formData.name.trim()) return;
-
-  try {
-    const { data, error } = await supabase
-      .from("clients")
-      .insert([
-        {
-          profile_id: user.id,
-          name: formData.name,
-          email: formData.email,
-          phone: formData.phone,
-          address: formData.address,
-          referral_source: formData.referralSource,
-        },
-      ])
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    const initials = data.name
-      .split(" ")
-      .map((w) => w[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2);
-
-    setClients((prev) => [{ ...data, initials }, ...prev]);
-
-    setShowNewClientModal(false);
-    setFormData({
-      name: "",
-      email: "",
-      phone: "",
-      address: "",
-      referralSource: "",
-      createProject: false,
-    });
-  } catch (err) {
-    console.error(err);
-    setError("Failed to create client");
-  }
-};
-
-
-  const handleEditClient = (client) => {
-    setEditingClient(client);
-    setFormData({
-      name: client.name,
-      email: client.email || "",
-      phone: client.phone || "",
-      address: client.address || "",
-      referralSource: client.referral_source || "",
-      createProject: false,
-    });
-    setShowEditModal(true);
-    setActiveMenu(null);
+  const handleArchive = async (id) => {
+    try {
+      // You can add an 'archived' field to your clients table if needed
+      // For now, we'll just close the menu
+      setActiveMenu(null);
+      alert("Archive functionality can be added to your database schema");
+    } catch (err) {
+      console.error("Error archiving client:", err);
+    }
   };
 
- const handleUpdateClient = async () => {
-  if (!formData.name.trim()) return;
+  /* -------------------------------- Helpers -------------------------------- */
 
-  try {
-    const { error } = await supabase
-      .from("clients")
-      .update({
-        name: formData.name,
-        email: formData.email,
-        phone: formData.phone,
-        address: formData.address,
-        referral_source: formData.referralSource,
-      })
-      .eq("id", editingClient.id);
-
-    if (error) throw error;
-
-    setClients((prev) =>
-      prev.map((c) =>
-        c.id === editingClient.id
-          ? {
-              ...c,
-              ...formData,
-              referral_source: formData.referralSource,
-              initials: formData.name
-                .split(" ")
-                .map((w) => w[0])
-                .join("")
-                .toUpperCase()
-                .slice(0, 2),
-            }
-          : c
-      )
-    );
-
-    setShowEditModal(false);
-    setEditingClient(null);
-  } catch (err) {
-    console.error(err);
-    setError("Failed to update client");
-  }
-};
-
-
-const handleDeleteClient = async (clientId) => {
-  try {
-    const { error } = await supabase
-      .from("clients")
-      .delete()
-      .eq("id", clientId);
-
-    if (error) throw error;
-
-    setClients((prev) => prev.filter((c) => c.id !== clientId));
-    setDeleteConfirm(null);
-  } catch (err) {
-    console.error(err);
-    setError("Failed to delete client");
-  }
-};
-
-
-  const handleViewClient = (clientId) => {
-    // Navigate to client details page
-navigate(`/clients/${clientId}`);
-    // In your actual implementation: navigate(`/clients/${clientId}`);
-  };
-
-  const handleClientClick = (clientId) => {
-    // Navigate to client details page when clicking on client row
- navigate(`/clients/${clientId}`);
-    // In your actual implementation: navigate(`/clients/${clientId}`);
-  };
-
-  const filteredClients = clients.filter(
-    (client) =>
-      client.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (client.phone && client.phone.includes(searchQuery)) ||
-      (client.address &&
-        client.address.toLowerCase().includes(searchQuery.toLowerCase()))
+  const filteredClients = clients.filter((client) =>
+    client.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    client.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    client.phone?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-
-  
-
-  const getRandomColor = (index) => {
-    const colors = [
-      "from-primary-400 to-primary-600",
-      "from-secondary-400 to-secondary-600",
-      "from-purple-400 to-purple-600",
-      "from-orange-400 to-orange-600",
-      "from-green-400 to-green-600",
-    ];
-    return colors[index % colors.length];
+  const stats = {
+    total: clients.length,
+    active: clients.filter(c => c.activeProjects > 0).length,
+    totalValue: clients.reduce((sum, c) => sum + (c.totalValue || 0), 0),
   };
 
+  const formatCurrency = (value) =>
+    new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(value || 0);
+
+  /* -------------------------------- UI -------------------------------- */
+
+  if (loading) {
+    return (
+      <div className="h-64 flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary-600" />
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6 pb-20 lg:pb-6">
-      <div className="max-w-6xl mx-auto space-y-6">
-        {/* Error Message */}
+    <>
+      <div className="space-y-6 pb-20 lg:pb-6">
+        {/* Error */}
         {error && (
-          <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-center gap-3">
-            <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
-            <p className="text-sm text-red-700">{error}</p>
-            <button
-              onClick={() => setError(null)}
-              className="ml-auto text-red-600 hover:text-red-700"
-            >
-              <X className="w-4 h-4" />
+          <div className="bg-red-50 border border-red-200 p-4 rounded-xl flex items-center gap-3">
+            <AlertCircle className="text-red-600 w-5 h-5 flex-shrink-0" />
+            <p className="text-red-700 text-sm">{error}</p>
+            <button onClick={() => setError(null)} className="ml-auto">
+              <X className="w-4 h-4 text-red-600" />
             </button>
           </div>
-        )}
-
-        {/* Delete Confirmation Modal */}
-        {deleteConfirm && (
-          <>
-            <div
-              className="fixed inset-0 bg-neutral-900/50 backdrop-blur-sm z-40"
-              onClick={() => setDeleteConfirm(null)}
-            />
-            <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-              <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
-                    <Trash2 className="w-6 h-6 text-red-600" />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-bold text-neutral-900">
-                      Delete Client
-                    </h3>
-                    <p className="text-sm text-neutral-600">
-                      This action cannot be undone
-                    </p>
-                  </div>
-                </div>
-                <p className="text-neutral-700 mb-6">
-                  Are you sure you want to delete{" "}
-                  <strong>{deleteConfirm.name}</strong>? All associated projects
-                  and data will be affected.
-                </p>
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={() => setDeleteConfirm(null)}
-                    className="flex-1 px-4 py-2 border-2 border-neutral-200 text-neutral-700 font-semibold rounded-xl hover:bg-neutral-50 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={() => handleDeleteClient(deleteConfirm.id)}
-                    className="flex-1 px-4 py-2 bg-red-600 text-white font-semibold rounded-xl hover:bg-red-700 transition-colors"
-                  >
-                    Delete Client
-                  </button>
-                </div>
-              </div>
-            </div>
-          </>
         )}
 
         {/* Header */}
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-3xl font-bold text-neutral-900">Clients</h1>
-          <div className="flex items-center gap-3">
-            <button className="w-10 h-10 flex items-center justify-center rounded-lg text-neutral-600 hover:bg-white transition-colors border border-neutral-200">
-              <Search className="w-5 h-5" />
-            </button>
-            <button className="w-10 h-10 flex items-center justify-center rounded-lg text-neutral-600 hover:bg-white transition-colors border border-neutral-200">
-              <Download className="w-5 h-5" />
-            </button>
-            <button
-              onClick={() => setShowNewClientModal(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-primary-500 to-primary-600 text-white font-semibold rounded-xl shadow-primary hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
-            >
-              <Plus className="w-5 h-5" />
-              <span className="hidden sm:inline">New</span>
-            </button>
-          </div>
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-primary-500 to-primary-600 text-white rounded-xl font-semibold shadow-primary hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
+          >
+            <Plus className="w-5 h-5" />
+            Add Client
+          </button>
         </div>
 
-        {/* Search Bar */}
-        <div className="relative">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
-          <input
-            type="text"
-            placeholder="Search clients..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-12 pr-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors bg-white"
+        {/* Stats */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <StatCard
+            icon={Briefcase}
+            label="Total Clients"
+            value={stats.total}
+            color="from-primary-500 to-primary-600"
+          />
+          <StatCard
+            icon={FileText}
+            label="Active Clients"
+            value={stats.active}
+            color="from-secondary-500 to-secondary-600"
+          />
+          <StatCard
+            icon={DollarSign}
+            label="Total Project Value"
+            value={formatCurrency(stats.totalValue)}
+            color="from-accent-purple to-accent-blue"
           />
         </div>
 
-        {/* Clients List */}
-        <div className="bg-white rounded-2xl border border-neutral-200 overflow-hidden">
-          {loading ? (
-            <div className="p-12 text-center">
-              <Loader2 className="w-8 h-8 text-primary-600 animate-spin mx-auto" />
-              <p className="text-neutral-600 mt-4">Loading clients...</p>
-            </div>
-          ) : (
-            <div className="divide-y divide-neutral-200">
-              {filteredClients.map((client, index) => (
-                <div
-                  key={client.id}
-                  className="p-6 hover:bg-neutral-50 transition-colors group"
-                >
-                  <div className="flex items-center gap-4">
-                    {/* Avatar */}
-                    <div
-                      onClick={() => handleClientClick(client.id)}
-                      className={`w-12 h-12 bg-gradient-to-br ${getRandomColor(
-                        index
-                      )} rounded-full flex items-center justify-center text-white font-bold shadow-soft flex-shrink-0 cursor-pointer`}
-                    >
-                      {client.initials}
-                    </div>
-
-                    {/* Client Info */}
-                    <div 
-                      className="flex-1 min-w-0 cursor-pointer"
-                      onClick={() => handleClientClick(client.id)}
-                    >
-                      <h3 className="font-semibold text-neutral-900 mb-2 group-hover:text-primary-600 transition-colors">
-                        {client.name}
-                      </h3>
-                      <div className="flex flex-wrap items-center gap-4 text-sm text-neutral-600">
-                        {client.phone && (
-                          <div className="flex items-center gap-2">
-                            <Phone className="w-4 h-4" />
-                            <span>{client.phone}</span>
-                          </div>
-                        )}
-                        {client.address && (
-                          <div className="flex items-center gap-2">
-                            <MapPin className="w-4 h-4" />
-                            <span className="truncate max-w-xs">
-                              {client.address}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Actions Menu */}
-                    <div className="relative">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveMenu(
-                            activeMenu === client.id ? null : client.id
-                          );
-                        }}
-                        className="w-8 h-8 flex items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 transition-colors"
-                      >
-                        <MoreVertical className="w-4 h-4" />
-                      </button>
-
-                      {activeMenu === client.id && (
-                        <>
-                          <div
-                            className="fixed inset-0"
-                            style={{ zIndex: 9998 }}
-                            onClick={() => setActiveMenu(null)}
-                          />
-                          <div
-                            className="absolute right-0 top-full mt-2 w-56 bg-white rounded-xl shadow-2xl border border-neutral-200 py-2"
-                            style={{ zIndex: 9999 }}
-                          >
-                            <button
-                              onClick={() => handleViewClient(client.id)}
-                              className="w-full px-4 py-2.5 text-left text-neutral-700 hover:bg-neutral-50 transition-colors flex items-center gap-3 text-sm"
-                            >
-                              <Eye className="w-4 h-4" />
-                              View Details
-                            </button>
-                            <button
-                              onClick={() => handleEditClient(client)}
-                              className="w-full px-4 py-2.5 text-left text-neutral-700 hover:bg-neutral-50 transition-colors flex items-center gap-3 text-sm"
-                            >
-                              <Edit2 className="w-4 h-4" />
-                              Edit Client
-                            </button>
-                            <div className="border-t border-neutral-200 my-1" />
-                            <button
-                              onClick={() => {
-                                setActiveMenu(null);
-                                setDeleteConfirm(client);
-                              }}
-                              className="w-full px-4 py-2.5 text-left text-red-600 hover:bg-red-50 transition-colors flex items-center gap-3 text-sm font-medium"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                              Delete
-                            </button>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {!loading && filteredClients.length === 0 && (
-            <div className="p-12 text-center">
-              <div className="w-16 h-16 bg-neutral-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                <Search className="w-8 h-8 text-neutral-400" />
-              </div>
-              <p className="text-neutral-600 font-medium">No clients found</p>
-              <p className="text-sm text-neutral-500 mt-1">
-                Try adjusting your search
-              </p>
-            </div>
-          )}
+        {/* Search */}
+        <div className="relative max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
+          <input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search clients by name, email, or phone..."
+            className="w-full pl-11 pr-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 outline-none transition-all"
+          />
         </div>
 
-        {/* Stats Footer */}
-        {clients.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-white rounded-xl border border-neutral-200 p-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-primary-100 rounded-lg flex items-center justify-center">
-                  <Users className="w-5 h-5 text-primary-600" />
-                </div>
+        {/* Clients Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredClients.map((client) => (
+            <div
+              key={client.id}
+              className="bg-white border border-neutral-200 rounded-2xl p-6 hover:shadow-lg hover:border-primary-200 transition-all cursor-pointer group relative"
+              onClick={() => navigate(`/clients/${client.id}`)}
+            >
+              {/* Menu Button */}
+              <div className="absolute top-4 right-4" onClick={(e) => e.stopPropagation()}>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveMenu(activeMenu === client.id ? null : client.id);
+                  }}
+                  className="p-2 hover:bg-neutral-100 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
+                >
+                  <MoreVertical className="w-5 h-5 text-neutral-400" />
+                </button>
+
+                {activeMenu === client.id && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-10"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveMenu(null);
+                      }}
+                    />
+                    <div className="absolute right-0 mt-2 w-48 bg-white border border-neutral-200 rounded-xl shadow-xl z-20">
+                      <MenuItem
+                        icon={Eye}
+                        label="View Details"
+                        onClick={() => navigate(`/clients/${client.id}`)}
+                      />
+                      <MenuItem
+                        icon={Edit2}
+                        label="Edit Client"
+                        onClick={() => alert("Edit modal coming soon")}
+                      />
+                      <MenuItem
+                        icon={Archive}
+                        label="Archive"
+                        onClick={() => handleArchive(client.id)}
+                      />
+                      <MenuItem
+                        icon={Trash2}
+                        label="Delete"
+                        danger
+                        onClick={() => handleDelete(client.id)}
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Client Avatar */}
+              <div className="w-14 h-14 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center mb-4 shadow-soft">
+                <span className="text-white font-bold text-xl">
+                  {client.name?.charAt(0)?.toUpperCase() || "?"}
+                </span>
+              </div>
+
+              {/* Client Name */}
+              <h3 className="font-bold text-neutral-900 text-lg mb-3 group-hover:text-primary-600 transition-colors">
+                {client.name || "Unnamed Client"}
+              </h3>
+
+              {/* Contact Info */}
+              <div className="space-y-2 mb-4">
+                {client.phone && (
+                  <div className="flex items-center gap-2 text-sm text-neutral-600">
+                    <Phone className="w-4 h-4 flex-shrink-0" />
+                    <span className="truncate">{client.phone}</span>
+                  </div>
+                )}
+                {client.email && (
+                  <div className="flex items-center gap-2 text-sm text-neutral-600">
+                    <Mail className="w-4 h-4 flex-shrink-0" />
+                    <span className="truncate">{client.email}</span>
+                  </div>
+                )}
+                {client.address && (
+                  <div className="flex items-center gap-2 text-sm text-neutral-600">
+                    <MapPin className="w-4 h-4 flex-shrink-0" />
+                    <span className="truncate">{client.address}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Project Stats */}
+              <div className="pt-4 border-t border-neutral-200 flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-neutral-600">Total Clients</p>
-                  <p className="text-xl font-bold text-neutral-900">
-                    {clients.length}
+                  <p className="text-xs text-neutral-500 mb-1">Projects</p>
+                  <p className="font-semibold text-neutral-900">
+                    {client.projectCount} ({client.activeProjects} active)
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs text-neutral-500 mb-1">Total Value</p>
+                  <p className="font-bold text-primary-600">
+                    {formatCurrency(client.totalValue)}
                   </p>
                 </div>
               </div>
             </div>
-            <div className="bg-white rounded-xl border border-neutral-200 p-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-secondary-100 rounded-lg flex items-center justify-center">
-                  <TrendingUp className="w-5 h-5 text-secondary-600" />
-                </div>
-                <div>
-                  <p className="text-sm text-neutral-600">Active Projects</p>
-                  <p className="text-xl font-bold text-neutral-900">12</p>
-                </div>
-              </div>
+          ))}
+        </div>
+
+        {/* Empty State */}
+        {filteredClients.length === 0 && !loading && (
+          <div className="text-center py-16">
+            <div className="w-16 h-16 bg-neutral-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+              <Briefcase className="w-8 h-8 text-neutral-400" />
             </div>
-            <div className="bg-white rounded-xl border border-neutral-200 p-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
-                  <Sparkles className="w-5 h-5 text-purple-600" />
-                </div>
-                <div>
-                  <p className="text-sm text-neutral-600">Total Revenue</p>
-                  <p className="text-xl font-bold text-neutral-900">$1.2M</p>
-                </div>
-              </div>
-            </div>
+            <p className="text-neutral-600 text-lg font-medium">
+              {searchQuery ? "No clients found" : "No clients yet"}
+            </p>
+            <p className="text-sm text-neutral-500 mt-2">
+              {searchQuery
+                ? "Try adjusting your search"
+                : "Add your first client to get started"}
+            </p>
+            {!searchQuery && (
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                Add Client
+              </button>
+            )}
           </div>
         )}
+      </div>
 
-        {/* New Client Modal */}
-        {showNewClientModal && (
-          <>
-            <div
-              className="fixed inset-0 bg-neutral-900/50 backdrop-blur-sm z-50"
-              onClick={() => setShowNewClientModal(false)}
+      {/* Add Client Modal */}
+      {showAddModal && (
+        <AddClientModal
+          onClose={() => setShowAddModal(false)}
+          onSuccess={() => {
+            setShowAddModal(false);
+            fetchClients();
+          }}
+          userId={user.id}
+        />
+      )}
+    </>
+  );
+};
+
+/* ------------------------------ Components ------------------------------ */
+
+const StatCard = ({ icon: Icon, label, value, color }) => (
+  <div className="bg-white border border-neutral-200 rounded-xl p-6 hover:shadow-md transition-shadow">
+    <div className="flex items-start justify-between mb-3">
+      <div
+        className={`w-12 h-12 bg-gradient-to-br ${color} rounded-xl flex items-center justify-center shadow-soft`}
+      >
+        <Icon className="w-6 h-6 text-white" />
+      </div>
+    </div>
+    <p className="text-sm text-neutral-600 mb-1">{label}</p>
+    <p className="text-2xl font-bold text-neutral-900">{value}</p>
+  </div>
+);
+
+const MenuItem = ({ icon: Icon, label, onClick, danger }) => (
+  <button
+    onClick={(e) => {
+      e.stopPropagation();
+      onClick();
+    }}
+    className={`w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors ${
+      danger
+        ? "text-red-600 hover:bg-red-50"
+        : "text-neutral-700 hover:bg-neutral-50"
+    }`}
+  >
+    <Icon className="w-4 h-4" />
+    {label}
+  </button>
+);
+
+const AddClientModal = ({ onClose, onSuccess, userId }) => {
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    address: "",
+    referral_source: "",
+  });
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!formData.name.trim()) {
+      alert("Client name is required");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const { error } = await supabase.from("clients").insert([
+        {
+          ...formData,
+          profile_id: userId,
+        },
+      ]);
+
+      if (error) throw error;
+      onSuccess();
+    } catch (err) {
+      console.error("Error creating client:", err);
+      alert("Failed to create client");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+      <div className="bg-white rounded-2xl max-w-md w-full p-6">
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-2xl font-bold text-neutral-900">Add New Client</h2>
+          <button
+            onClick={onClose}
+            className="w-8 h-8 flex items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-sm font-semibold text-neutral-700 mb-2">
+              Client Name *
+            </label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              placeholder="John Doe"
+              className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 outline-none transition-all"
+              required
             />
+          </div>
 
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
-              <div
-                className="bg-white rounded-2xl shadow-2xl w-full max-w-md pointer-events-auto"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="flex items-center justify-between p-6 border-b border-neutral-200">
-                  <h2 className="text-2xl font-bold text-neutral-900">
-                    New Client
-                  </h2>
-                  <button
-                    onClick={() => setShowNewClientModal(false)}
-                    className="w-8 h-8 flex items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 transition-colors"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                <div className="p-6 space-y-4">
-                  <input
-                    type="text"
-                    name="name"
-                    placeholder="Name"
-                    value={formData.name}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors"
-                  />
-
-                  <input
-                    type="email"
-                    name="email"
-                    placeholder="Email"
-                    value={formData.email}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors"
-                  />
-
-                  <input
-                    type="tel"
-                    name="phone"
-                    placeholder="Phone number"
-                    value={formData.phone}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors"
-                  />
-
-                  <input
-                    type="text"
-                    name="address"
-                    placeholder="Add address"
-                    value={formData.address}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors"
-                  />
-
-                  <select
-                    name="referralSource"
-                    value={formData.referralSource}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors appearance-none bg-white text-neutral-400"
-                  >
-                    <option value="">Referral source</option>
-                    {referralSources.map((source) => (
-                      <option
-                        key={source}
-                        value={source}
-                        className="text-neutral-900"
-                      >
-                        {source}
-                      </option>
-                    ))}
-                  </select>
-
-                  <div className="flex items-center gap-3 py-2">
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        name="createProject"
-                        checked={formData.createProject}
-                        onChange={handleInputChange}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-neutral-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gradient-to-r peer-checked:from-primary-500 peer-checked:to-primary-600"></div>
-                    </label>
-                    <span className="text-neutral-900 font-medium">
-                      Also create new project
-                    </span>
-                  </div>
-
-                  <button
-                    onClick={handleCreateClient}
-                    className="w-full py-3 bg-gradient-to-r from-primary-500 to-primary-600 text-white font-semibold rounded-xl shadow-primary hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 mt-6"
-                  >
-                    Create client
-                  </button>
-                </div>
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* Edit Client Modal */}
-        {showEditModal && (
-          <>
-            <div
-              className="fixed inset-0 bg-neutral-900/50 backdrop-blur-sm z-50"
-              onClick={() => {
-                setShowEditModal(false);
-                setEditingClient(null);
-              }}
+          <div>
+            <label className="block text-sm font-semibold text-neutral-700 mb-2">
+              Email
+            </label>
+            <input
+              type="email"
+              value={formData.email}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              placeholder="john@example.com"
+              className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 outline-none transition-all"
             />
+          </div>
 
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
-              <div
-                className="bg-white rounded-2xl shadow-2xl w-full max-w-md pointer-events-auto"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="flex items-center justify-between p-6 border-b border-neutral-200">
-                  <h2 className="text-2xl font-bold text-neutral-900">
-                    Edit Client
-                  </h2>
-                  <button
-                    onClick={() => {
-                      setShowEditModal(false);
-                      setEditingClient(null);
-                    }}
-                    className="w-8 h-8 flex items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 transition-colors"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
+          <div>
+            <label className="block text-sm font-semibold text-neutral-700 mb-2">
+              Phone
+            </label>
+            <input
+              type="tel"
+              value={formData.phone}
+              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+              placeholder="(555) 123-4567"
+              className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 outline-none transition-all"
+            />
+          </div>
 
-                <div className="p-6 space-y-4">
-                  <input
-                    type="text"
-                    name="name"
-                    placeholder="Name"
-                    value={formData.name}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors"
-                  />
+          <div>
+            <label className="block text-sm font-semibold text-neutral-700 mb-2">
+              Address
+            </label>
+            <input
+              type="text"
+              value={formData.address}
+              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+              placeholder="123 Main St, City, State"
+              className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 outline-none transition-all"
+            />
+          </div>
 
-                  <input
-                    type="email"
-                    name="email"
-                    placeholder="Email"
-                    value={formData.email}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors"
-                  />
+          <div>
+            <label className="block text-sm font-semibold text-neutral-700 mb-2">
+              Referral Source
+            </label>
+            <input
+              type="text"
+              value={formData.referral_source}
+              onChange={(e) =>
+                setFormData({ ...formData, referral_source: e.target.value })
+              }
+              placeholder="Google, Friend, etc."
+              className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:ring-4 focus:ring-primary-100 outline-none transition-all"
+            />
+          </div>
 
-                  <input
-                    type="tel"
-                    name="phone"
-                    placeholder="Phone number"
-                    value={formData.phone}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors"
-                  />
-
-                  <input
-                    type="text"
-                    name="address"
-                    placeholder="Add address"
-                    value={formData.address}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors"
-                  />
-
-                  <select
-                    name="referralSource"
-                    value={formData.referralSource}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-3 border-2 border-neutral-200 rounded-xl focus:border-primary-500 focus:outline-none transition-colors appearance-none bg-white text-neutral-400"
-                  >
-                    <option value="">Referral source</option>
-                    {referralSources.map((source) => (
-                      <option
-                        key={source}
-                        value={source}
-                        className="text-neutral-900"
-                      >
-                        {source}
-                      </option>
-                    ))}
-                  </select>
-
-                  <button
-                    onClick={handleUpdateClient}
-                    className="w-full py-3 bg-gradient-to-r from-primary-500 to-primary-600 text-white font-semibold rounded-xl shadow-primary hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 mt-6"
-                  >
-                    Update client
-                  </button>
-                </div>
-              </div>
-            </div>
-          </>
-        )}
+          <div className="flex gap-3 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 py-3 px-4 border-2 border-neutral-200 rounded-xl text-neutral-700 font-semibold hover:bg-neutral-50 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="flex-1 py-3 px-4 bg-gradient-to-r from-primary-500 to-primary-600 text-white font-semibold rounded-xl shadow-primary hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {saving ? "Creating..." : "Create Client"}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

@@ -30,12 +30,23 @@ const EstimateDetailsPage = () => {
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+    const { setOnEstimateGenerated } = useChat();
+
 
   useEffect(() => {
     if (user?.id && projectId && estimateId) {
       fetchEstimateDetails();
     }
   }, [projectId, estimateId, user?.id]);
+
+
+   useEffect(() => {
+    // Register AI callback
+    setOnEstimateGenerated((newItems) => {
+      console.log("AI generated items:", newItems);
+      setItems(newItems); // update the form with AI items
+    });
+  }, [setOnEstimateGenerated]);
 
   const fetchEstimateDetails = async () => {
     try {

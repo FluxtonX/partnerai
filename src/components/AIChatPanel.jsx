@@ -16,7 +16,8 @@ import remarkGfm from "remark-gfm";
 import { useChat } from "../contexts/ChatContext";
 
 const AIChatPanel = ({ user, projectId }) => {
-  const { closeChat, getHistory, addMessage, clearHistory, onEstimateGenerated } = useChat();
+const { closeChat, getHistory, addMessage, clearHistory, callEstimateGenerated } = useChat();
+
   const [showHistory, setShowHistory] = useState(false);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -47,80 +48,270 @@ const AIChatPanel = ({ user, projectId }) => {
     }
   }, [projectId]);
 
-  const callGrokEstimate = async (prompt) => {
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  // const callGrokEstimate = async (prompt) => {
+  //   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+  //   const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-    const response = await fetch(`${supabaseUrl}/functions/v1/ai-estimate`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${anonKey}`,
-        apikey: anonKey,
-      },
-      body: JSON.stringify({ prompt }),
-    });
+  //   const response = await fetch(`${supabaseUrl}/functions/v1/ai-estimate`, {
+  //     method: "POST",
+  //     headers: {
+  //       "Content-Type": "application/json",
+  //       Authorization: `Bearer ${anonKey}`,
+  //       apikey: anonKey,
+  //     },
+  //     body: JSON.stringify({ prompt }),
+  //   });
 
-    const result = await response.json();
-    if (!result.success) throw new Error(result.error);
+  //   const result = await response.json();
+  //   if (!result.success) throw new Error(result.error);
 
-    // Try to parse JSON estimate from the response
-    try {
-      const jsonMatch = result.reply.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        const estimateData = JSON.parse(jsonMatch[0]);
-        if (estimateData.type === "estimate" && estimateData.items) {
-          return { type: "estimate", data: estimateData };
-        }
+  //   // Try to parse JSON estimate from the response
+  //   try {
+  //     const jsonMatch = result.reply.match(/\{[\s\S]*\}/);
+  //     if (jsonMatch) {
+  //       const estimateData = JSON.parse(jsonMatch[0]);
+  //       if (estimateData.type === "estimate" && estimateData.items) {
+  //         return { type: "estimate", data: estimateData };
+  //       }
+  //     }
+  //   } catch (e) {
+  //     console.log("Not an estimate response, treating as regular message");
+  //   }
+
+  //   return { type: "message", data: result.reply };
+  // };
+
+//   const handleSend = async () => {
+//     if (!inputValue.trim() || isLoading) return;
+
+//     const currentInput = inputValue.trim();
+
+//     const userMessage = {
+//       id: Date.now(),
+//       role: "user",
+//       content: currentInput,
+//       timestamp: new Date(),
+//     };
+
+//     addMessage(projectId, userMessage);
+//     setInputValue("");
+//     setIsLoading(true);
+//     setError(null);
+
+//     try {
+//       const result = await callGrokEstimate(currentInput);
+
+//       if (result.type === "estimate") {
+//         // ✅ Pass estimate items to CreateEstimatePage through callback
+//      if (typeof onEstimateGenerated === "function") {
+//   console.log("CALLING CALLBACK WITH:", result.data.items);
+
+//   try {
+//     onEstimateGenerated(result.data.items);
+//   } catch (e) {
+//     console.error("CALLBACK FAILED:", e);
+//   }
+// } else {
+//   console.warn("onEstimateGenerated NOT REGISTERED");
+// }
+
+
+//         const successMessage = {
+//           id: Date.now() + 1,
+//           role: "assistant",
+//           content: `✅ **Estimate Generated Successfully!**
+
+// 📊 I've generated **${result.data.items.length} items** and populated them in your estimate form.
+
+// You can now:
+// - Review each item in the form on the right
+// - Adjust quantities, costs, or markups as needed
+// - Add or remove items
+// - Click "Save Estimate" when you're ready
+
+// The estimate is **not saved yet** - you have full control to modify it before saving!`,
+//           timestamp: new Date(),
+//         };
+//         addMessage(projectId, successMessage);
+//       } else {
+//         // Regular message
+//         const aiMessage = {
+//           id: Date.now() + 1,
+//           role: "assistant",
+//           content: result.data,
+//           timestamp: new Date(),
+//         };
+//         addMessage(projectId, aiMessage);
+//       }
+//     } catch (err) {
+//       console.error(err);
+//       setError(err.message || "AI failed");
+
+//       const errorMessage = {
+//         id: Date.now() + 1,
+//         role: "assistant",
+//         content: "Sorry, I encountered an error generating your estimate. Please try again with a different description or be more specific about your project requirements.",
+//         timestamp: new Date(),
+//       };
+//       addMessage(projectId, errorMessage);
+//     } finally {
+//       setIsLoading(false);
+//     }
+//   };
+
+const callGrokEstimate = async (prompt) => {
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+  // Add instruction to limit items
+  const enhancedPrompt = `${prompt}
+
+IMPORTANT: Generate a maximum of 20-25 items. Focus on the most important and common construction items.`;
+
+  const response = await fetch(`${supabaseUrl}/functions/v1/ai-estimate`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${anonKey}`,
+      apikey: anonKey,
+    },
+    body: JSON.stringify({ prompt: enhancedPrompt }),
+  });
+
+  const result = await response.json();
+  console.log("🔵 Raw API response:", result);
+  
+  if (!result.success) throw new Error(result.error);
+
+  const fullReply = result.reply;
+  console.log("🔵 Full reply length:", fullReply.length);
+
+  // Try to parse JSON - with error recovery for truncated JSON
+  try {
+    // Method 1: Look for JSON in code blocks
+    const jsonBlockMatch = fullReply.match(/```json\s*([\s\S]*?)\s*```/);
+    if (jsonBlockMatch) {
+      console.log("🟢 Found JSON in code block");
+      const estimateData = JSON.parse(jsonBlockMatch[1]);
+      if (estimateData.type === "estimate" && estimateData.items) {
+        return { type: "estimate", data: estimateData };
       }
-    } catch (e) {
-      console.log("Not an estimate response, treating as regular message");
     }
 
-    return { type: "message", data: result.reply };
+    // Method 2: Try to find and fix incomplete JSON
+    const jsonMatch = fullReply.match(/\{[\s\S]*"type"\s*:\s*"estimate"[\s\S]*\}/);
+    if (jsonMatch) {
+      let jsonStr = jsonMatch[0];
+      
+      try {
+        // Try parsing as-is first
+        const estimateData = JSON.parse(jsonStr);
+        if (estimateData.type === "estimate" && estimateData.items) {
+          console.log("🟢 Successfully parsed complete JSON");
+          return { type: "estimate", data: estimateData };
+        }
+      } catch (parseError) {
+        console.log("🟡 JSON incomplete, attempting to fix...");
+        
+        // Try to fix incomplete JSON by finding the last complete item
+        // Find the last complete item object
+        const lastCompleteItemMatch = jsonStr.lastIndexOf('}, {');
+        if (lastCompleteItemMatch !== -1) {
+          // Find the position of the items array start
+          const itemsStartMatch = jsonStr.indexOf('"items": [');
+          if (itemsStartMatch !== -1) {
+            // Reconstruct valid JSON with only complete items
+            const itemsStart = jsonStr.substring(0, lastCompleteItemMatch + 1);
+            const fixedJson = itemsStart + ' ] }';
+            
+            console.log("🟡 Attempting to parse fixed JSON...");
+            try {
+              const estimateData = JSON.parse(fixedJson);
+              if (estimateData.type === "estimate" && estimateData.items && estimateData.items.length > 0) {
+                console.log(`🟢 Successfully recovered ${estimateData.items.length} items from truncated JSON`);
+                return { type: "estimate", data: estimateData };
+              }
+            } catch (fixError) {
+              console.log("🔴 Failed to fix JSON:", fixError.message);
+            }
+          }
+        }
+      }
+    }
+
+    // Method 3: Try parsing entire reply
+    const estimateData = JSON.parse(fullReply);
+    if (estimateData.type === "estimate" && estimateData.items) {
+      console.log("🟢 Entire reply is valid JSON");
+      return { type: "estimate", data: estimateData };
+    }
+  } catch (e) {
+    console.log("🟡 All JSON parsing attempts failed:", e.message);
+    console.log("🟡 Treating as regular message");
+  }
+
+  return { type: "message", data: fullReply };
+};
+
+const handleSend = async () => {
+  if (!inputValue.trim() || isLoading) return;
+
+  const currentInput = inputValue.trim();
+
+  // Add user message to chat
+  const userMessage = {
+    id: Date.now(),
+    role: "user",
+    content: currentInput,
+    timestamp: new Date(),
   };
-
-  const handleSend = async () => {
-    if (!inputValue.trim() || isLoading) return;
-
-    const currentInput = inputValue.trim();
-
-    const userMessage = {
-      id: Date.now(),
-      role: "user",
-      content: currentInput,
-      timestamp: new Date(),
-    };
-
-    addMessage(projectId, userMessage);
-    setInputValue("");
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const result = await callGrokEstimate(currentInput);
-
-      if (result.type === "estimate") {
-        // ✅ Pass estimate items to CreateEstimatePage through callback
-     if (typeof onEstimateGenerated === "function") {
-  console.log("CALLING CALLBACK WITH:", result.data.items);
+  addMessage(projectId, userMessage);
+  setInputValue("");
+  setIsLoading(true);
+  setError(null);
 
   try {
-    onEstimateGenerated(result.data.items);
-  } catch (e) {
-    console.error("CALLBACK FAILED:", e);
-  }
-} else {
-  console.warn("onEstimateGenerated NOT REGISTERED");
-}
+    const result = await callGrokEstimate(currentInput);
+    
+    console.log("🟢 AIChatPanel: Got result from Grok:", result);
 
+    // Check if result.data is a string that contains JSON
+    let parsedData = result.data;
+    if (typeof result.data === 'string') {
+      try {
+        console.log("🟡 AIChatPanel: Attempting to parse string data");
+        parsedData = JSON.parse(result.data);
+        console.log("🟡 AIChatPanel: Parsed data:", parsedData);
+      } catch (e) {
+        console.log("🟡 AIChatPanel: Not JSON, treating as regular message");
+        parsedData = result.data;
+      }
+    }
 
+    // Check if it's an estimate (either result.type or parsedData.type)
+    const isEstimate = result.type === "estimate" || parsedData?.type === "estimate";
+    
+    if (isEstimate) {
+      console.log("🟢 AIChatPanel: Estimate type response detected");
+      
+      // Get items from either location
+      const items = result.data?.items || parsedData?.items || [];
+      
+      console.log("🟢 AIChatPanel: Items to pass:", items);
+      
+      if (items.length > 0) {
+        // ✅ Pass estimate items to CreateEstimatePage through context callback
+        console.log("🟢 AIChatPanel: Calling callEstimateGenerated");
+        callEstimateGenerated(items);
+        console.log("✅ AIChatPanel: callEstimateGenerated completed");
+
+        // Add success message to chat
         const successMessage = {
           id: Date.now() + 1,
           role: "assistant",
           content: `✅ **Estimate Generated Successfully!**
 
-📊 I've generated **${result.data.items.length} items** and populated them in your estimate form.
+📊 I've generated **${items.length} items** and populated them in your estimate form.
 
 You can now:
 - Review each item in the form on the right
@@ -133,30 +324,38 @@ The estimate is **not saved yet** - you have full control to modify it before sa
         };
         addMessage(projectId, successMessage);
       } else {
-        // Regular message
-        const aiMessage = {
-          id: Date.now() + 1,
-          role: "assistant",
-          content: result.data,
-          timestamp: new Date(),
-        };
-        addMessage(projectId, aiMessage);
+        console.error("🔴 AIChatPanel: No items found in estimate");
       }
-    } catch (err) {
-      console.error(err);
-      setError(err.message || "AI failed");
-
-      const errorMessage = {
+    } else {
+      console.log("🟢 AIChatPanel: Regular message response");
+      // Regular AI message
+      const aiMessage = {
         id: Date.now() + 1,
         role: "assistant",
-        content: "Sorry, I encountered an error generating your estimate. Please try again with a different description or be more specific about your project requirements.",
+        content: typeof result.data === 'string' ? result.data : JSON.stringify(result.data),
         timestamp: new Date(),
       };
-      addMessage(projectId, errorMessage);
-    } finally {
-      setIsLoading(false);
+      addMessage(projectId, aiMessage);
     }
-  };
+  } catch (err) {
+    console.error("🔴 AIChatPanel: Error in handleSend:", err);
+    setError(err.message || "AI failed");
+
+    const errorMessage = {
+      id: Date.now() + 1,
+      role: "assistant",
+      content:
+        "Sorry, I encountered an error generating your estimate. Please try again with a different description or be more specific about your project requirements.",
+      timestamp: new Date(),
+    };
+    addMessage(projectId, errorMessage);
+  } finally {
+    setIsLoading(false);
+  }
+};
+
+
+
 
   const handleKeyPress = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
