@@ -40,12 +40,7 @@ const SettingsPage = ({ onBack, user }) => {
 
   return (
     <div className="min-h-screen bg-neutral-50 pb-20 lg:pb-6">
-      {/* Header */}
-      <div className="bg-white border-b border-neutral-200 sticky top-0 z-30">
-        <div className="px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <h1 className="text-xl font-bold text-neutral-900">Settings</h1>
-        </div>
-      </div>
+     
 
       {/* Content */}
       <div className="px-4 sm:px-6 lg:px-8 py-8">
